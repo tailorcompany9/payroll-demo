@@ -1,9 +1,9 @@
 const $=s=>document.querySelector(s);
-const fmt=v=>{v=Math.round((+v||0)*100)/100;return v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};
+const fmt=v=>{v=Math.round((+v||0)*100)/100;if(Object.is(v,-0))v=0;return v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let state=JSON.parse(localStorage.getItem('payroll-demo-v1')||'null');
 let page='home', curMonth=null, search='', deptFilter='', stmtEmp=null, editingPayEmp=null, kashfFilter='', homeYear=null;
-function save(){localStorage.setItem('payroll-demo-v1',JSON.stringify(state));toast('تم الحفظ ✓')}
+function save(){try{localStorage.setItem('payroll-demo-v1',JSON.stringify(state))}catch(e){alert(tr('تعذر الحفظ على الجهاز، التعديل لم يُحفظ. نزّل نسخة احتياطية من صفحة تصدير إكسيل.'));return false}toast('تم الحفظ ✓');return true}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2200)}
 async function init(){
   if(!state){const seed=await (await fetch('seed.json')).json();state={employees:seed,movements:[
@@ -22,7 +22,8 @@ function toggleNav(e){e.stopPropagation();$('#navMenu')?.classList.toggle('open'
 document.addEventListener('click',e=>{if(!e.target.closest('.navdrop'))$('#navMenu')?.classList.remove('open')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#navMenu')?.classList.remove('open')});
 function go(p){page=p;search='';editingPayEmp=null;kashfFilter='';renderNav();render();window.scrollTo(0,0)}
-function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)}
+function isRealEmp(e){return !!(e&&(String(e.dept||'').trim()||String(e.job||'').trim()||String(e.type||'').trim()||+e.salary||+e.rate1||+e.rate2||+e.bank||+e.insurance))}
+function realEmps(){return state.employees.filter(isRealEmp)}
 function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,export:pgExport,audit:pgAudit,settings:pgSettings})[page]()}
 
 
@@ -48,6 +49,7 @@ function monthsForm(){
 }
 function refreshMonths(){normalizeState(state);save();monthsForm();render()}
 function addMonth(ev){ev.preventDefault();const ym=new FormData(ev.target).get('ym');if(!ym)return;
+  if(ym<'2020-01'||ym>ymFromIndex(ymIndex(currentYm())+60)){toast('الشهر ده بعيد قوي، اتأكد من السنة');return}
   if(state.statementMonths.includes(ym)){toast('الشهر ده موجود أصلاً');return}
   state.statementMonths.push(ym);refreshMonths();}
 function delMonth(ym){if(state.statementMonths.length<=1){toast('لازم يفضل شهر واحد على الأقل');return}
@@ -189,7 +191,7 @@ function pgHome(){
 }
 
 /* ---------- الموظفون ---------- */
-function empList(){return state.employees.filter(e=>(!search||e.name.includes(search))&&(!deptFilter||e.dept.trim()===deptFilter))}
+function empList(){const q=search.trim();return state.employees.filter(e=>(!q||e.name.includes(q)||(e.dept||'').includes(q)||(e.job||'').includes(q))&&(!deptFilter||(e.dept||'').trim()===deptFilter))}
 function empRows(){return empList().map(e=>`<tr><td>${e.id}</td>${empNameCell(e)}<td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td>${fmt(e.insurance)}</td>
   <td style="white-space:nowrap"><button class="ghost" onclick="empForm(${e.id})">تعديل</button> <button class="danger" onclick="delEmp(${e.id})">حذف</button></td></tr>`).join('')}
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
@@ -197,7 +199,7 @@ function updateEmpRows(){const b=$('#empRows');if(b)b.innerHTML=empRows();const 
 function pgEmployees(){
   const depts=[...new Set(state.employees.map(e=>e.dept.trim()).filter(Boolean))];
   $('#main').innerHTML=`
-  <div class="toolbar"><input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updateEmpRows()">
+  <div class="toolbar"><input type="search" placeholder="ابحث بالاسم أو القسم أو الوظيفة…" value="${esc(search)}" oninput="search=this.value;updateEmpRows()">
   <select onchange="deptFilter=this.value;updateEmpRows()"><option value="">كل الأقسام</option>${depts.map(d=>`<option ${deptFilter===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
   <button class="act" onclick="empForm()">➕ موظف جديد</button><span id="empCount">${empList().length} موظف</span></div>
   <div class="tblwrap"><table><thead><tr><th>#</th><th>اسم الموظف</th><th>القسم</th><th>الوظيفة</th><th>نوع الأجر</th><th>الراتب الثابت</th><th>قطعة 1</th><th>قطعة 2</th><th>البنك</th><th>التأمين</th><th></th></tr></thead>
@@ -208,7 +210,10 @@ function empForm(id){
   const dlg=$('#dlg');
   dlg.innerHTML=`<h2>${id?'تعديل موظف':'موظف جديد'}</h2><form class="grid" method="dialog" onsubmit="saveEmp(event,${id||0})">
   ${[['name','اسم الموظف','text'],['dept','القسم','text'],['job','الوظيفة','text'],['type','نوع الأجر (ثابت / قطعة / ثابت + عموله)','text'],['salary','الراتب الثابت','number'],['rate1','قطعة 1','number'],['rate2','قطعة 2','number'],['bank','البنك','number'],['insurance','التأمين','number']]
-    .map(([k,l,t])=>`<label>${l}<input name="${k}" type="${t}" step="any" value="${esc(e[k])}" ${k==='name'?'required':''} ${id&&['salary','rate1','rate2','bank','insurance'].includes(k)?'disabled':''}></label>`).join('')}
+    .map(([k,l,t])=>`<label>${l}<input name="${k}" type="${t}" step="any" ${t==='number'?'min="0" inputmode="decimal"':''} ${k==='dept'?'list="deptList"':k==='job'?'list="jobList"':k==='type'?'list="typeList"':''} value="${esc(e[k])}" ${k==='name'?'required':''} ${id&&['salary','rate1','rate2','bank','insurance'].includes(k)?'disabled':''}></label>`).join('')}
+  <datalist id="deptList">${[...new Set(state.employees.map(x=>(x.dept||'').trim()).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+  <datalist id="jobList">${[...new Set(state.employees.map(x=>(x.job||'').trim()).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+  <datalist id="typeList"><option value="ثابت"><option value="قطعه"><option value="ثابت + عموله"></datalist>
   ${id?'<p style="grid-column:1/-1;margin:0;color:#5a7268">الراتب والعمولة وعمولة الموديل والبنك والتأمين تتعدل من الرواتب الشهرية في الشهر المطلوب، وتسري عليه وعلى اللي بعده بس.</p>':''}
   <div style="display:flex;gap:8px"><button class="act">حفظ</button><button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
   dlg.showModal();
@@ -216,7 +221,12 @@ function empForm(id){
 const EMP_LABELS={name:'الاسم',dept:'القسم',job:'الوظيفة',type:'نوع الأجر',salary:'الراتب الثابت',rate1:'العمولة',rate2:'عمولة الموديل',bank:'البنك',insurance:'التأمين'};
 function saveEmp(ev,id){
   ev.preventDefault();const f=new FormData(ev.target);const d=Object.fromEntries(f);
+  ['name','dept','job','type'].forEach(k=>{if(k in d)d[k]=String(d[k]).trim()});
   ['salary','rate1','rate2','bank','insurance'].forEach(k=>{if(k in d)d[k]=parseFloat(d[k])||0});
+  if(['salary','rate1','rate2','bank','insurance'].some(k=>k in d&&d[k]<0)){alert(tr('المبالغ لا تكون بالسالب'));return}
+  const oldName=id?state.employees.find(x=>x.id===id)?.name:'';
+  if((!id||d.name!==String(oldName||'').trim())&&state.employees.some(x=>x.id!==id&&x.name.trim()===d.name)){
+    alert(tr('الاسم ده مسجل لموظف تاني، ولازم كل اسم يبقى مختلف عشان الحسابات وكشف الحساب والإكسيل ما يتلخبطوش'));return}
   if(id){
     const e=state.employees.find(x=>x.id===id);
     for(const k of Object.keys(d)) if(String(e[k]??'')!==String(d[k]??''))
@@ -262,7 +272,7 @@ function colVal(scope,key,item,rows){
   if(key==='note')return item.note?String(item.note):'(فارغ)';
   return '';}
 function colItems(scope){return scope==='loans'?loanRowsData():scope==='payroll'
-  ?state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)
+  ?realEmps()
   :state.movements;}
 function passColFilters(scope,item,rows){
   const f=colFilters[scope];
@@ -280,7 +290,7 @@ function openColFilter(scope,key,label){
   const cur=colFilters[scope][key];
   const dlg=$('#dlg');
   dlg.innerHTML=`<h2 style="margin:0 0 10px">فلتر: ${label}</h2>
-  <input placeholder="ابحث في القيم…" style="width:100%;margin-bottom:10px" oninput="[...document.querySelectorAll('.fopt')].forEach(l=>l.style.display=l.textContent.includes(this.value)?'':'none')">
+  <input class="fsearch" type="search" placeholder="ابحث في القيم ثم اضغط تطبيق…" style="width:100%;margin-bottom:10px" oninput="[...document.querySelectorAll('.fopt')].forEach(l=>l.style.display=l.textContent.includes(this.value)?'':'none')">
   <div style="display:flex;gap:8px;margin-bottom:10px">
     <button class="ghost" type="button" onclick="document.querySelectorAll('.fopt input').forEach(c=>{if(c.closest('.fopt').style.display!=='none')c.checked=true})">تحديد الكل</button>
     <button class="ghost" type="button" onclick="document.querySelectorAll('.fopt input').forEach(c=>{if(c.closest('.fopt').style.display!=='none')c.checked=false})">إلغاء الكل</button>
@@ -295,24 +305,39 @@ function openColFilter(scope,key,label){
   </div>`;
   dlg.showModal();}
 function applyColFilter(scope,key,total){
-  const checked=[...document.querySelectorAll('.fopt input:checked')].map(c=>decodeURIComponent(c.value));
-  if(checked.length>=total)delete colFilters[scope][key];
+  /* لو كتبت في بحث الفلتر ودست تطبيق، الفلترة على اللي ظاهر قدامك بس.
+     قبل كده القيم المخفية كانت لسه معلّمة فالتطبيق يعتبره «الكل» ويلغي الفلتر. */
+  const q=(document.querySelector('.fsearch')?.value||'').trim();
+  let boxes=[...document.querySelectorAll('.fopt input')];
+  if(q)boxes=boxes.filter(c=>c.closest('.fopt').style.display!=='none');
+  const checked=boxes.filter(c=>c.checked).map(c=>decodeURIComponent(c.value));
+  if(!q&&checked.length>=total)delete colFilters[scope][key];
   else colFilters[scope][key]=checked;
-  $('#dlg').close();render();}
+  $('#dlg').close();render();
+  toast(checked.length?tr('اتطبق الفلتر ✓'):tr('اتطبق الفلتر: لا توجد قيم معلّمة'));}
 
 /* اختيار الموظف بالبحث بالاسم: اكتب ويفلتر وانت بتكتب بدل قائمة طويلة */
 function empDatalist(id){return `<datalist id="${id}">${realEmps().map(e=>`<option value="${esc(e.name)}"></option>`).join('')}</datalist>`}
 function empByName(name){return realEmps().find(e=>e.name.trim()===String(name||'').trim())}
 function stmtMoveEmpSearch(v){const e=empByName(v);if(v.trim()&&!e)return;stmtMoveEmp=e?String(e.id):'';const b=document.querySelector('#stmtMovesBody');if(b)b.innerHTML=stmtMovesRows();const c=document.querySelector('#stmtMovesCount');if(c)c.textContent=stmtMovesList().length+' حركة';const p=document.querySelector('#stmtMovesPrint');if(p)p.innerHTML=stmtMovesPrint();}
 function stmtEmpSearch(v){const e=empByName(v);if(e&&e.id!==stmtEmp){stmtEmp=e.id;pgStatement();}}
+function moveList(){
+  const q=search.trim();
+  return [...state.movements].filter(m=>passColFilters('movements',m)
+    &&(!q||(state.employees.find(e=>e.id===m.empId)?.name||'').includes(q)||m.type.includes(q)||String(m.note||'').includes(q)||String(m.date).includes(q)))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)));}
+function moveRowsHtml(){
+  return moveList().map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td data-notranslate>${esc(m.note)}</td>
+  <td class="actcell" style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')
+  ||'<tr><td colspan="6">لا توجد حركات في البحث أو الفلتر الحالي</td></tr>';}
+function updateMoveRows(){const b=$('#moveRows');if(b)b.innerHTML=moveRowsHtml();const c=$('#moveCount');if(c)c.textContent=moveList().length+' حركة'}
 function pgMovements(){
-  const list=[...state.movements].filter(m=>passColFilters('movements',m)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   $('#main').innerHTML=`
   <div class="toolbar"><button class="act" onclick="moveForm()">➕ حركة جديدة</button>
-  <span>الأوفر تايم والمكافئات والإضافات تزيد الراتب، والغياب بالأيام، والإقامة والسلفة والخصومات تدخل في «ما عليه»</span>${clearAllBtn('movements')}</div>
+  <input type="search" placeholder="ابحث بالاسم أو الحركة أو البيان…" value="${esc(search)}" oninput="search=this.value;updateMoveRows()">
+  <span id="moveCount">${moveList().length} حركة</span>${clearAllBtn('movements')}</div>
   <div class="tblwrap"><table><thead><tr>${fbtn('movements','date','التاريخ')}${fbtn('movements','emp','اسم الموظف')}${fbtn('movements','type','الحركة')}${fbtn('movements','amount','المبلغ / الأيام')}${fbtn('movements','note','بيان')}<th></th></tr></thead>
-  <tbody>${list.map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td>${esc(m.note)}</td>
-  <td class="actcell" style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="6">لا توجد حركات مسجلة بعد</td></tr>'}</tbody></table></div>`;
+  <tbody id="moveRows">${moveRowsHtml()}</tbody></table></div>`;
 }
 function moveForm(id){
   const dlg=$('#dlg');const today=new Date().toISOString().slice(0,10);
@@ -321,13 +346,19 @@ function moveForm(id){
   <label>التاريخ<input name="date" type="date" value="${mv?esc(mv.date):today}" required></label>
   <label>اسم الموظف<input name="empName" list="empListMove" placeholder="ابحث بالاسم…" autocomplete="off" required value="${mv?esc(state.employees.find(e=>e.id===mv.empId)?.name||''):''}">${empDatalist('empListMove')}</label>
   <label>الحركة<select name="type">${MOVE_TYPES.map(t=>`<option ${mv&&mv.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
-  <label>المبلغ (أو أيام الغياب)<input name="amount" type="number" step="any" value="${mv?mv.amount:''}" required></label>
+  <label>المبلغ (أو أيام الغياب)<input name="amount" type="number" step="any" min="0" inputmode="decimal" value="${mv?mv.amount:''}" required></label>
   <label>بيان<input name="note" value="${mv?esc(mv.note):''}"></label>
   <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ</button><button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
   dlg.showModal();
 }
 function saveMove(ev,id){ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
-  const emp=empByName(d.empName);if(!emp){alert(tr('اختر موظفاً من نتائج البحث بالاسم'));return;}const data={date:d.date,empId:emp.id,type:d.type,amount:parseFloat(d.amount)||0,note:d.note||''};
+  const emp=empByName(d.empName);if(!emp){alert(tr('اختر موظفاً من نتائج البحث بالاسم'));return;}
+  const amount=parseFloat(d.amount);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||isNaN(amount)){alert(tr('اتأكد من التاريخ والمبلغ'));return}
+  if(amount<0){alert(tr('المبلغ لا يكون بالسالب'));return}
+  if(d.type==='غياب'&&amount>31){alert(tr('أيام الغياب في الشهر لا تزيد عن 31 يوم'));return}
+  if(d.date>new Date().toISOString().slice(0,10)&&!confirm(tr('تاريخ الحركة في المستقبل، متأكد إن التاريخ صح؟')))return;
+  const data={date:d.date,empId:emp.id,type:d.type,amount,note:d.note||''};
   if(id){
     const m=state.movements.find(m=>m.id===id);
     logEdit(m.empId,`تعديل حركة ${m.type} بتاريخ ${m.date}: المبلغ من ${fmt(m.amount)} إلى ${fmt(data.amount)}${data.type!==m.type?`، والنوع إلى ${data.type}`:''}${data.date!==m.date?`، والتاريخ إلى ${data.date}`:''}`);
@@ -345,17 +376,17 @@ const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
 /* الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك: عرض فقط،
    وما تتعدلش غير بعد دوس «تعديل»، وما تتطبقش غير بعد دوس «حفظ» */
 const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
-function visiblePayEmps(rows){return state.employees.filter(e=>{const r=rows[e.id];return (e.dept||e.job||e.salary||e.rate1)
+function visiblePayEmps(rows){return state.employees.filter(e=>{const r=rows[e.id];return isRealEmp(e)
   &&(!search||e.name.includes(search)||String(r.kashf||'').includes(search))
   &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))
   &&passColFilters('payroll',e,rows)})}
 function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
-    ?(ed?`<td><input type="number" step="any" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
-        :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
+    ?(ed?`<td><input type="number" step="any" min="0" inputmode="decimal" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
+        :`<td data-pay-cell="${e.id}:${k}" class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
     :EDITABLE[k]
-    ?`<td><input type="number" step="any" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
-    :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
-    <td><input placeholder="رقم الكشف" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap;margin-inline-end:6px"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'':'checked'} ${ed?`data-pay-present="${e.id}"`:`onchange="setTraveling(${e.id},!this.checked)"`}> ${r.traveling?'✈️ مسافر':'مداوم'}</label>${ed
+    ?`<td><input type="number" step="${k==='pieces'||k==='model'?'1':'any'}" min="0" inputmode="${k==='pieces'||k==='model'?'numeric':'decimal'}" data-pay-input="${e.id}:${k}" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
+    :`<td data-pay-cell="${e.id}:${k}" class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
+    <td><input placeholder="رقم الكشف" data-pay-input="${e.id}:kashf" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" data-pay-input="${e.id}:notes" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap;margin-inline-end:6px"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'':'checked'} ${ed?`data-pay-present="${e.id}"`:`onchange="setTraveling(${e.id},!this.checked)"`}> ${r.traveling?'✈️ مسافر':'مداوم'}</label>${ed
     ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
     :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td></tr>`}).join('')}
 function startPayEdit(id){editingPayEmp=id;updatePayRows();const i=document.querySelector(`input[data-pay-emp="${id}"]`);if(i){i.focus();i.select()}}
@@ -367,6 +398,7 @@ function savePayEdit(empId){
   state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
   let changed=0;
   for(const inp of inputs){const k=inp.dataset.payKey;const v=parseFloat(inp.value)||0;
+    if(v<0){alert(tr('المبالغ لا تكون بالسالب'));return}
     if(String(oldRow[k]??'')!==String(v)){state.monthly[curMonth][empId][k]=v;changed++;
       logEdit(empId,`تعديل ${MONTHLY_LABELS[k]||k} في ${makeMonth(curMonth).label}: من ${fmt(oldRow[k])} إلى ${fmt(v)}`);}}
   const presentBox=document.querySelector(`input[data-pay-present="${empId}"]`);
@@ -375,12 +407,12 @@ function savePayEdit(empId){
     logEdit(empId,presentBox.checked?`تعليم الموظف مداوماً من ${makeMonth(curMonth).label}`:`تعليم الموظف مسافراً (إلغاء علامة المداوم) من ${makeMonth(curMonth).label}`);}
   editingPayEmp=null;
   if(changed)save();else toast('ما فيش تغيير يتحفظ');
-  pgPayroll();
+  updatePayRows();
 }
 /* مجاميع كل كشف: باقي ما له وبنك الموظفين اللي عليه ومجموعهم */
 function kashfSummary(rows){
   const groups={};
-  for(const e of state.employees){if(!(e.dept||e.job||e.salary||e.rate1))continue;const r=rows[e.id];
+  for(const e of state.employees){if(!isRealEmp(e))continue;const r=rows[e.id];
     const key=r.kashf?String(r.kashf):'__none';
     groups[key]=groups[key]||{count:0,cash:0,bank:0};
     groups[key].count++;groups[key].cash+=r.cash||0;groups[key].bank+=r.bank||0;}
@@ -391,7 +423,7 @@ function kashfSummary(rows){
   <tbody>${keys.map(k=>{const g=groups[k];return `<tr><td class="name">${k==='__none'?'بدون كشف':esc(k)}</td><td>${g.count}</td><td>${fmt(g.cash)}</td><td>${fmt(g.bank)}</td><td><b>${fmt(g.cash+g.bank)}</b></td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function kashfOptions(rows){
-  const vals=[...new Set(state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1).map(e=>String(rows[e.id].kashf||'')).filter(Boolean))]
+  const vals=[...new Set(realEmps().map(e=>String(rows[e.id].kashf||'')).filter(Boolean))]
     .sort((a,b)=>(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b)));
   return `<option value="">كل الكشوف</option>${vals.map(v=>`<option value="${esc(v)}" ${kashfFilter===v?'selected':''}>كشف ${esc(v)}</option>`).join('')}<option value="__none" ${kashfFilter==='__none'?'selected':''}>بدون كشف</option>`;
 }
@@ -426,7 +458,7 @@ function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];
   $('#main').innerHTML=`
   <div class="toolbar"><select onchange="curMonth=this.value;editingPayEmp=null;kashfFilter='';colFilters.payroll={};pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
-  <input placeholder="ابحث بالاسم أو رقم الكشف…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
+  <input type="search" placeholder="ابحث بالاسم أو رقم الكشف…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
   <select onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${clearAllBtn('payroll')}</div>
   <div id="kashfSummary">${kashfSummary(rows)}</div>
@@ -439,6 +471,12 @@ const MONTHLY_LABELS={salary:'الراتب الأساسي',rate1:'العمولة
 function setMonthly(empId,key,val){
   const oldRow=(computeAll(state)[curMonth]||{})[empId]||{};
   const oldVal=oldRow[key];
+  if(key!=='notes'&&key!=='kashf'&&val!==''&&parseFloat(val)<0){
+    alert(tr('المبالغ لا تكون بالسالب'));updatePayRows();return}
+  if(key==='insDed'&&parseFloat(val)>0&&(oldRow.insBase||0)<=0){
+    alert(tr('الموظف ده ما عليهوش تأمين أصلاً، فلا يصح خصم تأمين منه'));updatePayRows();return}
+  if(key==='insDed'&&parseFloat(val)>(oldRow.insBase||0)){
+    alert(tr('خصم التأمين أكبر من مبلغ التأمين نفسه'));updatePayRows();return}
   state.monthly[curMonth]=state.monthly[curMonth]||{};
   state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
   if(val===''&&key!=='notes'&&key!=='kashf') delete state.monthly[curMonth][empId][key];
@@ -446,7 +484,16 @@ function setMonthly(empId,key,val){
   const newVal=(computeAll(state)[curMonth]||{})[empId]?.[key];
   if(String(oldVal??'')!==String(newVal??''))
     logEdit(empId,`تعديل ${MONTHLY_LABELS[key]||key} في ${makeMonth(curMonth).label}: من ${(key==='notes'||key==='kashf')?`«${oldVal||''}»`:fmt(oldVal)} إلى ${(key==='notes'||key==='kashf')?`«${newVal||''}»`:fmt(newVal)}`);
-  save();pgPayroll();
+  save();
+  /* تحديث صف الموظف والمجاميع في مكانهم: التركيز وموضع التمرير يفضلوا ثابتين
+     وانت بتدخل قطع 100 موظف ورا بعض */
+  const rows=computeAll(state)[curMonth];const r=rows[empId];
+  if(r)for(const [k] of COLS){const c=document.querySelector(`[data-pay-cell="${empId}:${k}"]`);
+    if(c){c.textContent=fmt(r[k]);c.className=r[k]<0?'neg':''}}
+  const f=$('#payTotals');if(f)f.innerHTML=payTotalsRow(rows);
+  const sm=$('#kashfSummary');if(sm)sm.innerHTML=kashfSummary(rows);
+  const ps=$('#printSheet');if(ps)ps.innerHTML=printSheet(rows);
+  if(key==='kashf')updatePayRows();
 }
 
 
@@ -637,12 +684,12 @@ function stmtPrintSheet(all){
     :`<td class="${k==='cash'?'pcash':k==='totalDue'?'pdue':''} ${r[k]<0?'neg':''}">${fmt(r[k])}</td>`;
   const totals={};for(const m of stmtMonths()){const r=all[m.key][stmtEmp];
     for(const [k] of cols)if(k!=='month'&&k!=='kashf')totals[k]=(totals[k]||0)+(r[k]||0);}
-  return `<h2>كشف حساب — ${esc(emp?emp.name:'')}</h2>
+  return `<div${cols.length>8?' class="landscape"':''}><h2>كشف حساب — ${esc(emp?emp.name:'')}</h2>
   <table class="printtable"><thead><tr>${cols.map(([k,l])=>`<th class="${k==='cash'?'pcash':''}">${l}</th>`).join('')}</tr></thead>
   <tbody>${stmtMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr>${cols.map(([k])=>cell(k,m,r)).join('')}</tr>`}).join('')}</tbody>
   <tfoot><tr>${cols.map(([k],i)=>i===0?'<td class="pname">الإجمالي</td>'
     :k==='month'||k==='kashf'?'<td></td>'
-    :`<td class="${k==='cash'?'pcash':k==='totalDue'?'pdue':''}">${fmt(totals[k]||0)}</td>`).join('')}</tr></tfoot></table>`;
+    :`<td class="${k==='cash'?'pcash':k==='totalDue'?'pdue':''}">${fmt(totals[k]||0)}</td>`).join('')}</tr></tfoot></table></div>`;
 }
 let stmtTab='account', stmtMoveEmp='', stmtMoveMonth='';
 function stmtMovesList(){
@@ -700,7 +747,7 @@ function pgStatement(){
 const DEFAULT_TITLE=document.querySelector('header h1')?.textContent||'برنامج الرواتب';
 const FONTS=[["'Segoe UI',Tahoma,Arial,sans-serif",'Segoe UI'],["Tahoma,Arial,sans-serif",'Tahoma'],["Arial,sans-serif",'Arial'],["'Traditional Arabic','Times New Roman',serif",'Traditional Arabic'],["'Simplified Arabic',Tahoma,sans-serif",'Simplified Arabic'],["Georgia,'Times New Roman',serif",'Georgia']];
 const COLOR_PRESETS=['#0b6b4f','#1d4ed8','#7c3aed','#b45309','#be123c','#0f766e','#334155','#a16207'];
-function settings(){state.settings=state.settings||{};return state.settings}
+function settings(){if(!state)return{};state.settings=state.settings||{};return state.settings}
 const I18N={
 'برنامج الرواتب — تجريبي':'Payroll Program — Demo','برنامج الرواتب':'Payroll Program',
 'نسخة تجريبية ببيانات وهمية للتجربة فقط — البرنامج الأصلي على الويندوز ببياناتك الحقيقية':'Demo with fake data for trying only — the real program on Windows has your real data',
@@ -712,7 +759,7 @@ const I18N={
 'لا يوجد موظفون':'No employees','اضغط لعرض أسماء':'Click to show names of','لا توجد رواتب بعد':'No payroll yet',
 'رسم بياني دائري لإجمالي رواتب شهور السنة':'Pie chart of monthly payroll totals','السنة':'Year','الشهر':'Month','رواتب':'Payroll',
 'يناير':'January','فبراير':'February','مارس':'March','أبريل':'April','مايو':'May','يونيو':'June','يوليو':'July','أغسطس':'August','سبتمبر':'September','أكتوبر':'October','نوفمبر':'November','ديسمبر':'December',
-'ابحث بالاسم أو رقم الكشف':'Search by name or statement no.','ابحث باسم الموظف':'Search by employee name','ابحث بالاسم':'Search by name','ابحث في القيم':'Search values',
+'ابحث بالاسم أو رقم الكشف':'Search by name or statement no.','ابحث باسم الموظف':'Search by employee name','ابحث بالاسم':'Search by name','ابحث في القيم ثم اضغط تطبيق':'Search values then press Apply','ابحث في القيم':'Search values','اتطبق الفلتر ✓':'Filter applied ✓','اتطبق الفلتر: لا توجد قيم معلّمة':'Filter applied: no values ticked',
 'كل الأقسام':'All departments','موظف جديد':'New employee','اسم الموظف':'Employee name','القسم':'Department','الوظيفة':'Job','نوع الأجر':'Pay type',
 'الراتب الثابت':'Fixed salary','قطعة':'Piece','البنك':'Bank','التأمين':'Insurance','تعديل':'Edit','حذف':'Delete','حفظ':'Save','إلغاء':'Cancel','إغلاق':'Close',
 'تعديل موظف':'Edit employee','إضافة الموظف':'Add employee','نوع الأجر (ثابت / قطعة / ثابت + عموله)':'Pay type (fixed / piece / fixed + commission)',
@@ -753,7 +800,20 @@ const I18N={
 'جرّب: ضيف حركة يومية، أو عدّل عدد القطع في الرواتب الشهرية، وهتلاقي الحسابات بتتحدث لوحدها.':'Try: add a daily movement, or edit piece counts in Monthly Payroll, and the calculations update by themselves.',
 'اللون':'Color','الخط':'Font','حجم الخط':'Font size','عنوان البرنامج':'Program title','اللغة':'Language','العربية':'Arabic','الإنجليزية':'English',
 'اختر لون البرنامج':'Choose the program color','لون مخصص':'Custom color','رجوع للافتراضي':'Reset to default',
-'الإعدادات بتتحفظ على الجهاز وتفضل ثابتة.':'Settings are saved on this device and stay fixed.'
+'الإعدادات بتتحفظ على الجهاز وتفضل ثابتة.':'Settings are saved on this device and stay fixed.',
+'المبالغ لا تكون بالسالب':'Amounts cannot be negative','المبلغ لا يكون بالسالب':'Amount cannot be negative',
+'أيام الغياب في الشهر لا تزيد عن 31 يوم':'Absence days in a month cannot exceed 31',
+'تاريخ الحركة في المستقبل، متأكد إن التاريخ صح؟':'Movement date is in the future. Is the date correct?',
+'اتأكد من التاريخ والمبلغ':'Check the date and amount','الشهر ده بعيد قوي، اتأكد من السنة':'That month is too far away, check the year',
+'الاسم ده مسجل لموظف تاني، ولازم كل اسم يبقى مختلف عشان الحسابات وكشف الحساب والإكسيل ما يتلخبطوش':'This name belongs to another employee; every name must be unique so accounts, statements and Excel do not mix up',
+'الموظف ده ما عليهوش تأمين أصلاً، فلا يصح خصم تأمين منه':'This employee has no insurance, so no insurance deduction applies',
+'خصم التأمين أكبر من مبلغ التأمين نفسه':'Insurance deduction is larger than the insurance amount itself',
+'تعذر الحفظ على الجهاز، التعديل لم يُحفظ. نزّل نسخة احتياطية من صفحة تصدير إكسيل.':'Could not save on this device; the change was not saved. Download a backup from Export Excel.',
+'الملف ده مش نسخة احتياطية سليمة':'This file is not a valid backup','الملف ده مش نسخة احتياطية من برنامج الرواتب':'This file is not a payroll program backup',
+'استرجاع النسخة دي هيستبدل البيانات الحالية كلها. متأكد؟ نزّل نسخة احتياطية من الحالية الأول لو محتاجها.':'Restoring will replace all current data. Are you sure? Download a backup of the current data first if you need it.',
+'تعذر قراءة الملف':'Could not read the file','ابحث بالاسم أو القسم أو الوظيفة':'Search by name, department or job',
+'ابحث بالاسم أو الحركة أو البيان':'Search by name, movement or note','لا توجد حركات في البحث أو الفلتر الحالي':'No movements in the current search or filter',
+'حركة':'movement'
 };
 const I18N_KEYS=Object.keys(I18N).sort((a,b)=>b.length-a.length);
 function tr(s){if(settings().lang!=='en'||!s)return s;let out=String(s);for(const k of I18N_KEYS)if(out.includes(k))out=out.split(k).join(I18N[k]);return out}
@@ -762,7 +822,7 @@ function translateDom(){
   if(settings().lang!=='en'||translating)return;translating=true;
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-  for(const n of nodes){if(n.parentElement?.closest('header h1'))continue;const t=tr(n.nodeValue);if(t!==n.nodeValue)n.nodeValue=t}
+  for(const n of nodes){if(n.parentElement?.closest('header h1,.name,.pname,[data-notranslate]'))continue;const t=tr(n.nodeValue);if(t!==n.nodeValue)n.nodeValue=t}
   document.querySelectorAll('[placeholder],[title]').forEach(el=>{
     for(const a of ['placeholder','title']){const v=el.getAttribute(a);if(v){const t=tr(v);if(t!==v)el.setAttribute(a,t)}}
   });
@@ -771,15 +831,10 @@ function translateDom(){
 new MutationObserver(()=>{if(settings().lang==='en')translateDom()}).observe(document.documentElement,{childList:true,subtree:true});
 function applySettings(){
   const s=settings(),color=s.color||'#0b6b4f',font=s.font||FONTS[0][0],size=s.fontSize||16;
-  let st=document.querySelector('#settingsStyle');
-  if(!st){st=document.createElement('style');st.id='settingsStyle';document.head.appendChild(st)}
-  st.textContent=`body{font-family:${font};font-size:${size}px}
-  header{background:linear-gradient(135deg,color-mix(in srgb,${color} 72%,#000),${color})!important}
-  .navtoggle,button.act,.navmenu button.active{background:${color}!important;border-color:${color}!important}
-  th{background:color-mix(in srgb,${color} 78%,#000)!important}
-  .panel h2,.green{color:${color}!important}
-  .tabselect{border-color:${color}!important;color:${color}!important}
-  input,select,textarea,button{font-family:${font}}`;
+  const root=document.documentElement.style;
+  root.setProperty('--brand',color);
+  root.setProperty('--font',font);
+  root.setProperty('--fs',size+'px');
   const title=s.title||DEFAULT_TITLE;
   const h=document.querySelector('header h1');if(h)h.textContent=title;
   document.title=title;
@@ -829,8 +884,15 @@ async function doExport(){
     else msg.innerHTML='<div class="warn">في النسخة التجريبية التصدير مقفول، وبيشتغل في برنامج الويندوز ببياناتك الحقيقية.</div>';
   }catch(e){msg.innerHTML=`<div class="err">حدث خطأ: ${esc(e.message)}</div>`}
 }
-function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='نسخة-احتياطية-الرواتب.json';a.click()}
-function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{state=normalizeState(JSON.parse(t));curMonth=state.months[state.months.length-1];applySettings();save();renderNav();render()})}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='نسخة-احتياطية-الرواتب-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{
+  let data;try{data=JSON.parse(t)}catch(e){alert(tr('الملف ده مش نسخة احتياطية سليمة'));return}
+  if(!data||!Array.isArray(data.employees)||!Array.isArray(data.movements)||typeof data.monthly!=='object'||!data.monthly){
+    alert(tr('الملف ده مش نسخة احتياطية من برنامج الرواتب'));return}
+  if(!confirm(tr('استرجاع النسخة دي هيستبدل البيانات الحالية كلها. متأكد؟ نزّل نسخة احتياطية من الحالية الأول لو محتاجها.')))return;
+  state=normalizeState(data);curMonth=state.months[state.months.length-1];stmtEmp=realEmps()[0]?.id;
+  applySettings();save();renderNav();render();
+}).catch(()=>alert(tr('تعذر قراءة الملف')));inp.value=''}
 
 /* ---------- مراجعة الشيت ---------- */
 function pgAudit(){

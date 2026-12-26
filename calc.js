@@ -40,7 +40,10 @@ function statementMonthsOf(state, now){ return statementMonthKeys(state,now).map
 // statement skips a month or includes a future one.
 function calcMonthKeys(state, now){
   const keys=[...autoMonthKeys(state,now), ...statementMonthKeys(state,now)].sort();
-  return monthRange(keys[0], keys[keys.length-1]);
+  const from=keys[0], to=keys[keys.length-1];
+  // حماية من سنة مكتوبة غلط تعمل مئات الشهور وتعلّق البرنامج (أقصى مدى 50 سنة)
+  if(ymIndex(to)-ymIndex(from)>600) return monthRange(from, ymFromIndex(ymIndex(from)+600));
+  return monthRange(from, to);
 }
 function normalizeState(state, now){
   if(!state) return state;
@@ -61,9 +64,20 @@ const n = (v) => (typeof v === 'number' && isFinite(v) ? v : parseFloat(v) || 0)
 
 // state: { employees:[], movements:[{id,date,empId,type,amount,note}], startMonth:'YYYY-MM', statementMonths:['YYYY-MM'],
 //          monthly:{ 'YYYY-MM':{ empId:{pieces,model,deduct,insDed,notes,salary,rate1,rate2,bank} } } }
+let _calcCache = { key: null, result: null };
 function computeAll(state) {
+  // الحساب بيتطلب كذا مرة في نفس الرسم؛ النتيجة بتتخزن لحد ما البيانات تتغير
+  let cacheKey = null;
+  try { cacheKey = currentYm() + '|' + JSON.stringify(state); } catch (e) { cacheKey = null; }
+  if (cacheKey && _calcCache.key === cacheKey) return _calcCache.result;
   const result = {}; // monthKey -> { empId: row }
   let prev = null;
+  // فهرس الحركات مرة واحدة: موظف|شهر|نوع -> مجموع، بدل مسح كل الحركات لكل خانة
+  const moveIndex = new Map();
+  for (const m of state.movements || []) {
+    const k = m.empId + '|' + String(m.date || '').slice(0, 7) + '|' + m.type;
+    moveIndex.set(k, (moveIndex.get(k) || 0) + n(m.amount));
+  }
   for (const month of calcMonthKeys(state).map(makeMonth)) {
     const rows = {};
     for (const emp of state.employees) {
@@ -78,15 +92,15 @@ function computeAll(state) {
       // علامة المسافر: تتعلّم في شهر وتكمل في الشهور اللي بعده لحد ما تتشال يدوياً
       const traveling = man.traveling != null ? !!man.traveling : p ? !!p.traveling : false;
       const pieces = n(man.pieces), model = n(man.model);
-      const sum = (type) => state.movements
-        .filter((m) => m.empId === emp.id && m.type === type && String(m.date).slice(0, 7) === month.date.slice(0, 7))
-        .reduce((a, m) => a + n(m.amount), 0);
+      const sum = (type) => moveIndex.get(emp.id + '|' + month.key + '|' + type) || 0;
       const overtime = sum('أوفر تايم'), bonus = sum('مكافئات'), otherAdd = sum('إضافات اخري');
       const absenceDays = sum('غياب');
       const absenceDed = (salary / 30) * absenceDays;
       const totalDue = salary + rate1 * pieces + rate2 * model + overtime + bonus + otherAdd - absenceDed;
       const residence = sum('اقامه'), loan = sum('سلفه'), deductions = sum('خصومات'), otherDed = sum('خصومات اخري');
-      const prevBalance = p ? p.remaining : sum('ما قبله');
+      // «ما قبله» يضاف في الشهر المسجل فيه: في أول شهر هو الرصيد الافتتاحي،
+      // ولو اتسجل في شهر بعد كده يضاف على المترحّل بدل ما يتتجاهل بصمت
+      const prevBalance = (p ? p.remaining : 0) + sum('ما قبله');
       const totalOwed = residence + loan + deductions + otherDed + prevBalance;
       const deduct = n(man.deduct);           // يخصم
       // التأمين بيتخصم مرة واحدة في السنة: لو اتخصم في شهر، باقي شهور
@@ -110,12 +124,14 @@ function computeAll(state) {
     result[month.key] = rows;
     prev = rows;
   }
+  if (cacheKey) _calcCache = { key: cacheKey, result };
   return result;
 }
 function monthTotals(rows) {
   const t = {};
-  for (const r of Object.values(rows || {})) for (const k of ['salary','overtime','bonus','otherAdd','absenceDed','totalDue','residence','loan','deductions','otherDed','prevBalance','totalOwed','deduct','insDed','bank','cash','remaining','pieces','model'])
-    t[k] = (t[k] || 0) + (r[k] || 0);
+  for (const r of Object.values(rows || {}))
+    for (const k of Object.keys(r))
+      if (typeof r[k] === 'number' && isFinite(r[k])) t[k] = (t[k] || 0) + r[k];
   return t;
 }
 if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, makeMonth, normalizeState, LEGACY_KEYS };
