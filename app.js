@@ -304,12 +304,11 @@ function printSheet(rows){
   const kashfs=[...new Set(emps.map(e=>String(rows[e.id].kashf||'')).filter(Boolean))]
     .sort((a,b)=>(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b)));
   const kashfTop=kashfFilter==='__none'?'بدون كشف'
-    :kashfFilter?`رقم الكشف: ${esc(kashfFilter)}`
-    :kashfs.length===1?`رقم الكشف: ${esc(kashfs[0])}`
-    :kashfs.length>1?`أرقام الكشوف: ${kashfs.map(esc).join('، ')}`:'بدون كشف';
-  return `<div class="printkashf">${kashfTop}</div>
-  <h2>شيت الرواتب — ${curMonthObj().label}</h2>
-  <table class="printtable"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
+    :kashfFilter?`كشف رقم ${esc(kashfFilter)}`
+    :kashfs.length===1?`كشف رقم ${esc(kashfs[0])}`
+    :kashfs.length>1?`كشوف رقم ${kashfs.map(esc).join('، ')}`:'بدون كشف';
+  return `<h2>رواتب شهر ${curMonthObj().label} ${kashfTop}</h2>
+  <table class="printtable payrollprint"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
   <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td class="pcash ${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="7">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
   <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td class="pcash">${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
 }
