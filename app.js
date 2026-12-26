@@ -1,0 +1,158 @@
+const $=s=>document.querySelector(s);
+const fmt=v=>{v=Math.round((+v||0)*1000)/1000;return v.toLocaleString('en-US',{maximumFractionDigits:3})};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let state=JSON.parse(localStorage.getItem('payroll-demo-v1')||'null');
+let page='home', curMonth='DES', search='', deptFilter='', stmtEmp=null;
+function save(){localStorage.setItem('payroll-demo-v1',JSON.stringify(state));toast('تم الحفظ ✓')}
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2200)}
+async function init(){
+  if(!state){const seed=await (await fetch('seed.json')).json();state={employees:seed,movements:[
+{id:1,date:'2026-12-05',empId:1,type:'أوفر تايم',amount:30,note:'تجريبي'},
+{id:2,date:'2026-12-10',empId:2,type:'سلفه',amount:50,note:'تجريبي'},
+{id:3,date:'2026-12-12',empId:3,type:'غياب',amount:1,note:'تجريبي'},
+{id:4,date:'2026-12-15',empId:7,type:'مكافئات',amount:25,note:'تجريبي'},
+{id:5,date:'2027-01-08',empId:1,type:'خصومات',amount:10,note:'تجريبي'},
+{id:6,date:'2027-01-20',empId:12,type:'أوفر تايم',amount:40,note:'تجريبي'}],
+monthly:{DES:{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15}},JAN:{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
+  stmtEmp=state.employees[0]?.id;renderNav();render();
+}
+const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
+function renderNav(){$('#nav').innerHTML=PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}
+function go(p){page=p;search='';renderNav();render();window.scrollTo(0,0)}
+function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)}
+function render(){({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
+
+/* ---------- الرئيسية ---------- */
+function pgHome(){
+  const all=computeAll(state);
+  const rows=MONTHS.map(m=>{const t=monthTotals(all[m.key]);return `<tr><td class="name">${m.label}</td><td>${fmt(t.bank+t.cash)}</td><td>${fmt(t.bank)}</td><td>${fmt(t.cash)}</td><td>${fmt(t.loan)}</td><td>${fmt(t.totalDue)}</td><td>${fmt(t.remaining)}</td></tr>`}).join('');
+  const t0=monthTotals(all[curMonth]);
+  $('#main').innerHTML=`
+  <div class="cards">
+    <div class="card"><div class="t">الموظفون الفعليون</div><div class="v">${realEmps().length}</div></div>
+    <div class="card"><div class="t">الحركات اليومية المسجلة</div><div class="v">${state.movements.length}</div></div>
+    <div class="card"><div class="t">رواتب ${MONTHS.find(m=>m.key===curMonth).label} (بنك + كاش)</div><div class="v green">${fmt(t0.bank+t0.cash)} د.ك</div></div>
+    <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${t0.remaining?'red':''}">${fmt(t0.remaining)} د.ك</div></div>
+  </div>
+  <div class="panel"><h2>ملخص الشهور</h2><div class="tblwrap" style="max-height:none"><table>
+  <thead><tr><th>الشهر</th><th>الرواتب (بنك+كاش)</th><th>بنك</th><th>كاش</th><th>سلف الشهر</th><th>إجمالي ما لهم</th><th>متبقي عليهم</th></tr></thead>
+  <tbody>${rows}</tbody></table></div></div>`;
+}
+
+/* ---------- الموظفون ---------- */
+function pgEmployees(){
+  const depts=[...new Set(state.employees.map(e=>e.dept.trim()).filter(Boolean))];
+  const list=state.employees.filter(e=>(!search||e.name.includes(search))&&(!deptFilter||e.dept.trim()===deptFilter));
+  $('#main').innerHTML=`
+  <div class="toolbar"><input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;pgEmployees();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
+  <select onchange="deptFilter=this.value;pgEmployees()"><option value="">كل الأقسام</option>${depts.map(d=>`<option ${deptFilter===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
+  <button class="act" onclick="empForm()">➕ موظف جديد</button><span>${list.length} موظف</span></div>
+  <div class="tblwrap"><table><thead><tr><th>#</th><th>اسم الموظف</th><th>القسم</th><th>الوظيفة</th><th>نوع الأجر</th><th>الراتب الثابت</th><th>قطعة 1</th><th>قطعة 2</th><th>البنك</th><th>التأمين</th><th></th></tr></thead>
+  <tbody>${list.map(e=>`<tr><td>${e.id}</td><td class="name">${esc(e.name)}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td>${fmt(e.insurance)}</td>
+  <td><button class="ghost" onclick="empForm(${e.id})">تعديل</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+function empForm(id){
+  const e=id?state.employees.find(x=>x.id===id):{name:'',dept:'',job:'',type:'ثابت',salary:0,rate1:0,rate2:0,bank:0,insurance:20};
+  const dlg=$('#dlg');
+  dlg.innerHTML=`<h2>${id?'تعديل موظف':'موظف جديد'}</h2><form class="grid" method="dialog" onsubmit="saveEmp(event,${id||0})">
+  ${[['name','اسم الموظف','text'],['dept','القسم','text'],['job','الوظيفة','text'],['type','نوع الأجر (ثابت / قطعة / ثابت + عموله)','text'],['salary','الراتب الثابت','number'],['rate1','قطعة 1','number'],['rate2','قطعة 2','number'],['bank','البنك','number'],['insurance','التأمين','number']]
+    .map(([k,l,t])=>`<label>${l}<input name="${k}" type="${t}" step="any" value="${esc(e[k])}" ${k==='name'?'required':''}></label>`).join('')}
+  <div style="display:flex;gap:8px"><button class="act">حفظ</button><button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
+  dlg.showModal();
+}
+function saveEmp(ev,id){
+  ev.preventDefault();const f=new FormData(ev.target);const d=Object.fromEntries(f);
+  ['salary','rate1','rate2','bank','insurance'].forEach(k=>d[k]=parseFloat(d[k])||0);
+  if(id)Object.assign(state.employees.find(x=>x.id===id),d);
+  else state.employees.push({id:Math.max(0,...state.employees.map(x=>x.id))+1,...d});
+  $('#dlg').close();save();pgEmployees();
+}
+
+/* ---------- الحركات اليومية ---------- */
+function pgMovements(){
+  const list=[...state.movements].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  $('#main').innerHTML=`
+  <div class="toolbar"><button class="act" onclick="moveForm()">➕ حركة جديدة</button>
+  <span>الأوفر تايم والمكافئات والإضافات تزيد الراتب، والغياب بالأيام، والإقامة والسلفة والخصومات تدخل في «ما عليه»</span></div>
+  <div class="tblwrap"><table><thead><tr><th>التاريخ</th><th>اسم الموظف</th><th>الحركة</th><th>المبلغ / الأيام</th><th>بيان</th><th></th></tr></thead>
+  <tbody>${list.map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td>${esc(m.note)}</td>
+  <td><button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="6">لا توجد حركات مسجلة بعد</td></tr>'}</tbody></table></div>`;
+}
+function moveForm(){
+  const dlg=$('#dlg');const today=new Date().toISOString().slice(0,10);
+  dlg.innerHTML=`<h2>حركة يومية جديدة</h2><form class="grid" method="dialog" onsubmit="saveMove(event)">
+  <label>التاريخ<input name="date" type="date" value="${today}" required></label>
+  <label>اسم الموظف<select name="empId">${realEmps().map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label>
+  <label>الحركة<select name="type">${MOVE_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label>
+  <label>المبلغ (أو أيام الغياب)<input name="amount" type="number" step="any" required></label>
+  <label>بيان<input name="note"></label>
+  <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ</button><button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
+  dlg.showModal();
+}
+function saveMove(ev){ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  state.movements.push({id:Date.now(),date:d.date,empId:+d.empId,type:d.type,amount:parseFloat(d.amount)||0,note:d.note||''});
+  $('#dlg').close();save();pgMovements();}
+function delMove(id){if(confirm('حذف الحركة؟')){state.movements=state.movements.filter(m=>m.id!==id);save();pgMovements()}}
+
+/* ---------- الرواتب الشهرية ---------- */
+const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['cash','المطلوب كاش'],['remaining','متبقي عليه']];
+const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
+function pgPayroll(){
+  const all=computeAll(state);const rows=all[curMonth];const t=monthTotals(rows);
+  const list=state.employees.filter(e=>(e.dept||e.job||e.salary||e.rate1)&&(!search||e.name.includes(search)));
+  $('#main').innerHTML=`
+  <div class="toolbar"><select onchange="curMonth=this.value;pgPayroll()">${MONTHS.map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
+  <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;pgPayroll();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
+  <button class="ghost" onclick="window.print()">🖨 طباعة</button>
+  <span>الخانات البيضاء قابلة للإدخال: عدد القطع، الموديل، يخصم، خصم التأمين، ملاحظات — والباقي يتحسب تلقائياً من الحركات اليومية</span></div>
+  <div class="tblwrap"><table><thead><tr><th>الاسم</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>ملاحظات</th></tr></thead>
+  <tbody>${list.map(e=>{const r=rows[e.id];return `<tr><td class="name">${esc(e.name)}</td>${COLS.map(([k])=>EDITABLE[k]
+    ?`<td><input type="number" step="any" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
+    :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
+    <td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td></tr>`}).join('')}</tbody>
+  <tfoot><tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
+}
+function setMonthly(empId,key,val){
+  state.monthly[curMonth]=state.monthly[curMonth]||{};
+  state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
+  state.monthly[curMonth][empId][key]=key==='notes'?val:(parseFloat(val)||0);
+  save();pgPayroll();
+}
+
+/* ---------- كشف حساب ---------- */
+function pgStatement(){
+  const all=computeAll(state);
+  $('#main').innerHTML=`
+  <div class="toolbar"><select onchange="stmtEmp=+this.value;pgStatement()">${realEmps().map(e=>`<option value="${e.id}" ${stmtEmp===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+  <button class="ghost" onclick="window.print()">🖨 طباعة</button></div>
+  <div class="tblwrap"><table><thead><tr><th>الشهر</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
+  <tbody>${MONTHS.map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+}
+
+/* ---------- تصدير إكسيل ---------- */
+function pgExport(){
+  $('#main').innerHTML=`<div class="panel"><h2>📥 تنزيل شيت إكسيل طبق الأصل من ملفك</h2>
+  <p>ينزّل نفس ملفك بنفس الصفحات والتنسيق والمعادلات: الرئيسية، بيانات الموظفين، الحركات اليومية، الشهور من ديسمبر 2026 إلى ديسمبر 2027، وكشف حساب — محدّثاً ببيانات البرنامج الحالية، ومع إصلاح الأخطاء الصامتة التي كانت تمنع الحركات اليومية من الوصول للشهور.</p>
+  <button class="act" onclick="doExport()">تنزيل شيت الإكسيل</button>
+  <div id="expMsg" style="margin-top:12px"></div></div>
+  <div class="panel"><h2>نسخة احتياطية من بيانات البرنامج</h2>
+  <button class="ghost" onclick="backup()">تنزيل نسخة احتياطية</button>
+  <label class="ghost" style="display:inline-block">استرجاع نسخة <input type="file" accept=".json" style="display:none" onchange="restore(this)"></label></div>`;
+}
+async function doExport(){
+  const msg=$('#expMsg');msg.textContent='جارٍ تجهيز الملف…';
+  try{
+    if(window.payrollAPI){const r=await window.payrollAPI.exportExcel(state,stmtEmp);msg.innerHTML=r?`<div class="ok">تم تنزيل الملف: ${esc(r)}</div>`:'تم الإلغاء';}
+    else msg.innerHTML='<div class="warn">في النسخة التجريبية التصدير مقفول، وبيشتغل في برنامج الويندوز ببياناتك الحقيقية.</div>';
+  }catch(e){msg.innerHTML=`<div class="err">حدث خطأ: ${esc(e.message)}</div>`}
+}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='نسخة-احتياطية-الرواتب.json';a.click()}
+function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{state=JSON.parse(t);save();render()})}
+
+/* ---------- مراجعة الشيت ---------- */
+function pgAudit(){
+  $('#main').innerHTML=`<div class="panel"><h2>🔍 مراجعة الشيت</h2>
+  <p>دي نسخة تجريبية ببيانات وهمية. البرنامج الأصلي على الويندوز فيه مراجعة شيتك الحقيقي والأخطاء اللي لقيناها وإصلاحها، وتصدير إكسيل طبق الأصل من ملفك.</p>
+  <div class="ok">جرّب: ضيف حركة يومية، أو عدّل عدد القطع في الرواتب الشهرية، وهتلاقي الحسابات بتتحدث لوحدها.</div></div>`;
+}
+init();
