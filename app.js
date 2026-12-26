@@ -187,15 +187,15 @@ const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
 function visiblePayEmps(rows){return state.employees.filter(e=>{const r=rows[e.id];return (e.dept||e.job||e.salary||e.rate1)
   &&(!search||e.name.includes(search)||String(r.kashf||'').includes(search))
   &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))})}
-function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}<td class="actcell" style="white-space:nowrap">${ed
-    ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
-    :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td>${COLS.map(([k])=>GUARDED[k]
+function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
     ?(ed?`<td><input type="number" step="any" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
         :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
     :EDITABLE[k]
     ?`<td><input type="number" step="any" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
     :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
-    <td><input placeholder="رقم الكشف" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td></tr>`}).join('')}
+    <td><input placeholder="رقم الكشف" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap">${ed
+    ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
+    :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td></tr>`}).join('')}
 function startPayEdit(id){editingPayEmp=id;updatePayRows();const i=document.querySelector(`input[data-pay-emp="${id}"]`);if(i){i.focus();i.select()}}
 function cancelPayEdit(){editingPayEmp=null;updatePayRows()}
 function savePayEdit(empId){
@@ -232,7 +232,7 @@ function kashfOptions(rows){
 function payTotalsRow(rows){
   const subset={};for(const e of visiblePayEmps(rows))subset[e.id]=rows[e.id];
   const t=monthTotals(subset);
-  return `<tr><td class="name">الإجمالي</td><td></td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td></tr>`;
+  return `<tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td><td></td></tr>`;
 }
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
@@ -246,7 +246,7 @@ function pgPayroll(){
   <select onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button></div>
   <div id="kashfSummary">${kashfSummary(rows)}</div>
-  <div class="tblwrap"><table><thead><tr><th>الاسم</th><th>تعديل</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>رقم الكشف</th><th>ملاحظات</th></tr></thead>
+  <div class="tblwrap"><table><thead><tr><th>الاسم</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>رقم الكشف</th><th>ملاحظات</th><th>تعديل</th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
   <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>`;
 }
