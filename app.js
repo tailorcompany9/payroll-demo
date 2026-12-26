@@ -382,15 +382,80 @@ function updateLoanRows(){
   const b=$('#loanRows');if(b)b.innerHTML=loanRowsHtml();
   const f=$('#loanTotals');if(f)f.innerHTML=loanTotalsHtml();
   const c=$('#loanCards');if(c)c.innerHTML=loanCardsHtml();
+  const p=document.querySelector('.printsheet');if(p&&loanTab==='summary')p.innerHTML=loanSummaryPrint();
+}
+let loanTab='summary', loanMonth='';
+function loanTabsHtml(){
+  return `<div class="toolbar" style="margin-bottom:10px">
+    <button class="${loanTab==='summary'?'act':'ghost'}" onclick="loanTab='summary';pgLoans()">💵 السلف</button>
+    <button class="${loanTab==='monthly'?'act':'ghost'}" onclick="loanTab='monthly';pgLoans()">🧾 السلفة وإجمالي ما له بالشهر</button></div>`;
+}
+/* التاب التانية: الاسم وإجمالي ما له حسب فلتر الشهر والسلفة اللي عليه
+   (باقي السلفة لحد آخر الشهر المختار)، وجنبها خانة «يخصم» فاضية */
+function loanMonthRowsData(){
+  const all=computeAll(state);
+  const ym=loanMonth||curMonth;
+  return realEmps().map(e=>{
+    const taken=state.movements
+      .filter(m=>m.empId===e.id&&m.type==='سلفه'&&String(m.date).slice(0,7)<=ym)
+      .reduce((a,m)=>a+(parseFloat(m.amount)||0),0);
+    const paid=months().filter(m=>m.key<=ym)
+      .reduce((a,m)=>a+((all[m.key]||{})[e.id]?.deduct||0),0);
+    return {id:e.id,name:e.name,totalDue:(all[ym]||{})[e.id]?.totalDue||0,
+      loanRemaining:taken-paid};
+  }).filter(r=>r.loanRemaining>0&&(!search||r.name.includes(search)));
+}
+function loanMonthRowsHtml(){
+  return loanMonthRowsData().map(r=>`<tr><td class="name">${esc(r.name)}</td>
+  <td>${fmt(r.totalDue)}</td><td class="neg"><b>${fmt(r.loanRemaining)}</b></td><td></td></tr>`).join('')
+  ||'<tr><td colspan="4">لا يوجد موظفون عليهم سلفة في الشهر ده</td></tr>';
+}
+function loanMonthTotalsHtml(){
+  const list=loanMonthRowsData();
+  return `<tr><td class="name">الإجمالي (${list.length} موظف)</td>
+  <td>${fmt(list.reduce((a,r)=>a+r.totalDue,0))}</td>
+  <td>${fmt(list.reduce((a,r)=>a+r.loanRemaining,0))}</td><td></td></tr>`;
+}
+function loanMonthPrint(){
+  const list=loanMonthRowsData();
+  return `<h2>السلفة وإجمالي ما له — ${makeMonth(loanMonth||curMonth).label}</h2>
+  <table class="printtable"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>السلفة اللي عليه</th><th>يخصم</th></tr></thead>
+  <tbody>${list.map(r=>`<tr><td class="pname">${esc(r.name)}</td><td class="pdue">${fmt(r.totalDue)}</td><td>${fmt(r.loanRemaining)}</td><td class="pblank"></td></tr>`).join('')||'<tr><td colspan="4">لا يوجد موظفون عليهم سلفة في الشهر ده</td></tr>'}</tbody>
+  <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(list.reduce((a,r)=>a+r.totalDue,0))}</td><td>${fmt(list.reduce((a,r)=>a+r.loanRemaining,0))}</td><td class="pblank"></td></tr></tfoot></table>`;
+}
+function loanSummaryPrint(){
+  const list=loanVisible();
+  return `<h2>السلف</h2>
+  <table class="printtable"><thead><tr><th>الاسم</th><th>القسم</th><th>عدد السلف</th><th>إجمالي السلف</th><th>إجمالي المدفوع (يخصم)</th><th>الباقي</th><th>آخر سلفة</th></tr></thead>
+  <tbody>${list.map(r=>`<tr><td class="pname">${esc(r.name)}</td><td>${esc(r.dept)}</td><td>${r.count}</td><td>${fmt(r.taken)}</td><td>${fmt(r.paid)}</td><td>${fmt(r.remaining)}</td><td>${esc(r.lastLoan||'—')}</td></tr>`).join('')||'<tr><td colspan="7">لا يوجد موظفون أخدوا سلف في الفلتر الحالي</td></tr>'}</tbody>
+  <tfoot>${loanTotalsHtml()}</tfoot></table>`;
+}
+function updateLoanMonthRows(){
+  const b=$('#loanMonthRows');if(b)b.innerHTML=loanMonthRowsHtml();
+  const f=$('#loanMonthTotals');if(f)f.innerHTML=loanMonthTotalsHtml();
+  const p=$('#loanPrintSheet');if(p)p.innerHTML=loanMonthPrint();
 }
 function pgLoans(){
-  $('#main').innerHTML=`
+  if(loanTab==='monthly'){
+    if(!loanMonth||!months().some(m=>m.key===loanMonth))loanMonth=curMonth;
+    $('#main').innerHTML=`${loanTabsHtml()}
+    <div class="toolbar"><select onchange="loanMonth=this.value;pgLoans()">${months().map(m=>`<option value="${m.key}" ${loanMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
+    <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updateLoanMonthRows()">
+    <button class="ghost" onclick="window.print()">🖨 طباعة</button></div>
+    <div class="tblwrap"><table><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>السلفة اللي عليه</th><th>يخصم</th></tr></thead>
+    <tbody id="loanMonthRows">${loanMonthRowsHtml()}</tbody>
+    <tfoot id="loanMonthTotals">${loanMonthTotalsHtml()}</tfoot></table></div>
+    <div id="loanPrintSheet" class="printsheet">${loanMonthPrint()}</div>`;
+    return;
+  }
+  $('#main').innerHTML=`${loanTabsHtml()}
   <div class="toolbar"><input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updateLoanRows()">
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${clearAllBtn('loans')}</div>
   <div class="cards" id="loanCards">${loanCardsHtml()}</div>
   <div class="tblwrap"><table><thead><tr>${fbtn('loans','name','الاسم')}${fbtn('loans','dept','القسم')}${fbtn('loans','count','عدد السلف')}${fbtn('loans','taken','إجمالي السلف')}${fbtn('loans','paid','إجمالي المدفوع (يخصم)')}${fbtn('loans','remaining','الباقي')}${fbtn('loans','lastLoan','آخر سلفة')}</tr></thead>
   <tbody id="loanRows">${loanRowsHtml()}</tbody>
-  <tfoot id="loanTotals">${loanTotalsHtml()}</tfoot></table></div>`;
+  <tfoot id="loanTotals">${loanTotalsHtml()}</tfoot></table></div>
+  <div class="printsheet">${loanSummaryPrint()}</div>`;
 }
 function loanDetail(id){
   const e=state.employees.find(x=>x.id===id);if(!e)return;
