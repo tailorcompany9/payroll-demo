@@ -49,6 +49,7 @@ function normalizeState(state, now){
     if(state.monthly[oldKey] && !state.monthly[ym]) state.monthly[ym]=state.monthly[oldKey];
     delete state.monthly[oldKey];
   }
+  if(!Array.isArray(state.history)) state.history = [];
   state.startMonth = startYm(state, now);
   state.months = autoMonthKeys(state, now);
   const chosen=validYms(state.statementMonths);
@@ -85,7 +86,8 @@ function computeAll(state) {
       const totalOwed = residence + loan + deductions + otherDed + prevBalance;
       const deduct = n(man.deduct);           // يخصم
       const insDed = n(man.insDed);           // خصم التامين
-      const insurance = !p ? n(emp.insurance) : insDed === 0 ? p.insurance : 20 - insDed;
+      // التأمين قابل للتعديل في أي شهر: التعديل يسري من الشهر ده واللي بعده بس
+      const insurance = man.insurance != null ? n(man.insurance) : !p ? n(emp.insurance) : insDed === 0 ? p.insurance : 20 - insDed;
       const cash = totalDue - deduct - insDed - bank;   // المطلوب كاش
       const remaining = totalOwed - deduct;             // متبقي عليه
       rows[emp.id] = {
