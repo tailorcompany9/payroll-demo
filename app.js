@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);
-const fmt=v=>{v=Math.round((+v||0)*1000)/1000;return v.toLocaleString('en-US',{maximumFractionDigits:3})};
+const fmt=v=>{v=Math.round((+v||0)*100)/100;return v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let state=JSON.parse(localStorage.getItem('payroll-demo-v1')||'null');
 let page='home', curMonth=null, search='', deptFilter='', stmtEmp=null, editingPayEmp=null, kashfFilter='';
@@ -200,6 +200,12 @@ function applyColFilter(scope,key,total){
   if(checked.length>=total)delete colFilters[scope][key];
   else colFilters[scope][key]=checked;
   $('#dlg').close();render();}
+
+/* اختيار الموظف بالبحث بالاسم: اكتب ويفلتر وانت بتكتب بدل قائمة طويلة */
+function empDatalist(id){return `<datalist id="${id}">${realEmps().map(e=>`<option value="${esc(e.name)}"></option>`).join('')}</datalist>`}
+function empByName(name){return realEmps().find(e=>e.name.trim()===String(name||'').trim())}
+function stmtMoveEmpSearch(v){const e=empByName(v);if(v.trim()&&!e)return;stmtMoveEmp=e?String(e.id):'';const b=document.querySelector('#stmtMovesBody');if(b)b.innerHTML=stmtMovesRows();const c=document.querySelector('#stmtMovesCount');if(c)c.textContent=stmtMovesList().length+' حركة';const p=document.querySelector('#stmtMovesPrint');if(p)p.innerHTML=stmtMovesPrint();}
+function stmtEmpSearch(v){const e=empByName(v);if(e&&e.id!==stmtEmp){stmtEmp=e.id;pgStatement();}}
 function pgMovements(){
   const list=[...state.movements].filter(m=>passColFilters('movements',m)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   $('#main').innerHTML=`
@@ -214,7 +220,7 @@ function moveForm(id){
   const mv=id?state.movements.find(m=>m.id===id):null;
   dlg.innerHTML=`<h2>${mv?'تعديل حركة يومية':'حركة يومية جديدة'}</h2><form class="grid" method="dialog" onsubmit="saveMove(event,${mv?mv.id:0})">
   <label>التاريخ<input name="date" type="date" value="${mv?esc(mv.date):today}" required></label>
-  <label>اسم الموظف<select name="empId">${realEmps().map(e=>`<option value="${e.id}" ${mv&&mv.empId===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>
+  <label>اسم الموظف<input name="empName" list="empListMove" placeholder="ابحث بالاسم…" autocomplete="off" required value="${mv?esc(state.employees.find(e=>e.id===mv.empId)?.name||''):''}">${empDatalist('empListMove')}</label>
   <label>الحركة<select name="type">${MOVE_TYPES.map(t=>`<option ${mv&&mv.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
   <label>المبلغ (أو أيام الغياب)<input name="amount" type="number" step="any" value="${mv?mv.amount:''}" required></label>
   <label>بيان<input name="note" value="${mv?esc(mv.note):''}"></label>
@@ -222,7 +228,7 @@ function moveForm(id){
   dlg.showModal();
 }
 function saveMove(ev,id){ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
-  const data={date:d.date,empId:+d.empId,type:d.type,amount:parseFloat(d.amount)||0,note:d.note||''};
+  const emp=empByName(d.empName);if(!emp){alert('اختر موظفاً من نتائج البحث بالاسم');return;}const data={date:d.date,empId:emp.id,type:d.type,amount:parseFloat(d.amount)||0,note:d.note||''};
   if(id){
     const m=state.movements.find(m=>m.id===id);
     logEdit(m.empId,`تعديل حركة ${m.type} بتاريخ ${m.date}: المبلغ من ${fmt(m.amount)} إلى ${fmt(data.amount)}${data.type!==m.type?`، والنوع إلى ${data.type}`:''}${data.date!==m.date?`، والتاريخ إلى ${data.date}`:''}`);
@@ -557,18 +563,18 @@ function pgStatement(){
   if(stmtTab==='moves'){
     $('#main').innerHTML=`${tabs}
     <div class="toolbar">
-      <select onchange="stmtMoveEmp=this.value;pgStatement()"><option value="">كل الموظفين</option>${realEmps().map(e=>`<option value="${e.id}" ${String(stmtMoveEmp)===String(e.id)?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+      <input list="empListStmtMoves" placeholder="كل الموظفين — ابحث بالاسم…" autocomplete="off" value="${stmtMoveEmp?esc(state.employees.find(e=>e.id===+stmtMoveEmp)?.name||''):''}" oninput="stmtMoveEmpSearch(this.value)">${empDatalist('empListStmtMoves')}
       <select onchange="stmtMoveMonth=this.value;pgStatement()"><option value="">كل الشهور</option>${stmtMoveMonths().map(m=>`<option value="${m.key}" ${stmtMoveMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
       <button class="act" onclick="moveForm()">➕ حركة جديدة</button>
       <button class="ghost" onclick="window.print()">🖨 طباعة</button>
-      <span>${stmtMovesList().length} حركة</span></div>
+      <span id="stmtMovesCount">${stmtMovesList().length} حركة</span></div>
     <div class="tblwrap"><table><thead><tr><th>التاريخ</th><th>اسم الموظف</th><th>الحركة</th><th>المبلغ / الأيام</th><th>بيان</th><th></th></tr></thead>
-    <tbody>${stmtMovesRows()}</tbody></table></div>
-    <div class="printsheet">${stmtMovesPrint()}</div>`;
+    <tbody id="stmtMovesBody">${stmtMovesRows()}</tbody></table></div>
+    <div class="printsheet" id="stmtMovesPrint">${stmtMovesPrint()}</div>`;
     return;
   }
   $('#main').innerHTML=`${tabs}
-  <div class="toolbar"><select onchange="stmtEmp=+this.value;pgStatement()">${realEmps().map(e=>`<option value="${e.id}" ${stmtEmp===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+  <div class="toolbar"><input list="empListStmt" placeholder="ابحث باسم الموظف…" autocomplete="off" value="${esc(state.employees.find(e=>e.id===stmtEmp)?.name||'')}" oninput="stmtEmpSearch(this.value)" onchange="stmtEmpSearch(this.value)">${empDatalist('empListStmt')}
   <button class="ghost" onclick="stmtColsForm()">🖨 خانات الطباعة</button>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}</div>
   <div class="tblwrap"><table><thead><tr><th>الشهر</th><th>رقم الكشف</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
