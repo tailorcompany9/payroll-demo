@@ -72,16 +72,19 @@ function pgHome(){
 }
 
 /* ---------- الموظفون ---------- */
+function empList(){return state.employees.filter(e=>(!search||e.name.includes(search))&&(!deptFilter||e.dept.trim()===deptFilter))}
+function empRows(){return empList().map(e=>`<tr><td>${e.id}</td><td class="name">${esc(e.name)}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td>${fmt(e.insurance)}</td>
+  <td><button class="ghost" onclick="empForm(${e.id})">تعديل</button></td></tr>`).join('')}
+/* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
+function updateEmpRows(){const b=$('#empRows');if(b)b.innerHTML=empRows();const c=$('#empCount');if(c)c.textContent=empList().length+' موظف'}
 function pgEmployees(){
   const depts=[...new Set(state.employees.map(e=>e.dept.trim()).filter(Boolean))];
-  const list=state.employees.filter(e=>(!search||e.name.includes(search))&&(!deptFilter||e.dept.trim()===deptFilter));
   $('#main').innerHTML=`
-  <div class="toolbar"><input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;pgEmployees();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
-  <select onchange="deptFilter=this.value;pgEmployees()"><option value="">كل الأقسام</option>${depts.map(d=>`<option ${deptFilter===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
-  <button class="act" onclick="empForm()">➕ موظف جديد</button><span>${list.length} موظف</span></div>
+  <div class="toolbar"><input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updateEmpRows()">
+  <select onchange="deptFilter=this.value;updateEmpRows()"><option value="">كل الأقسام</option>${depts.map(d=>`<option ${deptFilter===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
+  <button class="act" onclick="empForm()">➕ موظف جديد</button><span id="empCount">${empList().length} موظف</span></div>
   <div class="tblwrap"><table><thead><tr><th>#</th><th>اسم الموظف</th><th>القسم</th><th>الوظيفة</th><th>نوع الأجر</th><th>الراتب الثابت</th><th>قطعة 1</th><th>قطعة 2</th><th>البنك</th><th>التأمين</th><th></th></tr></thead>
-  <tbody>${list.map(e=>`<tr><td>${e.id}</td><td class="name">${esc(e.name)}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td>${fmt(e.insurance)}</td>
-  <td><button class="ghost" onclick="empForm(${e.id})">تعديل</button></td></tr>`).join('')}</tbody></table></div>`;
+  <tbody id="empRows">${empRows()}</tbody></table></div>`;
 }
 function empForm(id){
   const e=id?state.employees.find(x=>x.id===id):{name:'',dept:'',job:'',type:'ثابت',salary:0,rate1:0,rate2:0,bank:0,insurance:20};
@@ -132,19 +135,21 @@ function delMove(id){if(confirm('حذف الحركة؟')){state.movements=state.
 /* ---------- الرواتب الشهرية ---------- */
 const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['cash','المطلوب كاش'],['remaining','متبقي عليه']];
 const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
+function payRows(rows){return state.employees.filter(e=>(e.dept||e.job||e.salary||e.rate1)&&(!search||e.name.includes(search))).map(e=>{const r=rows[e.id];return `<tr><td class="name">${esc(e.name)}</td>${COLS.map(([k])=>EDITABLE[k]
+    ?`<td><input type="number" step="any" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
+    :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
+    <td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td></tr>`}).join('')}
+/* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
+function updatePayRows(){const b=$('#payRows');if(b)b.innerHTML=payRows(computeAll(state)[curMonth])}
 function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];const t=monthTotals(rows);
-  const list=state.employees.filter(e=>(e.dept||e.job||e.salary||e.rate1)&&(!search||e.name.includes(search)));
   $('#main').innerHTML=`
   <div class="toolbar"><select onchange="curMonth=this.value;pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
-  <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;pgPayroll();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
+  <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}
   <span>الخانات البيضاء قابلة للإدخال: عدد القطع، الموديل، يخصم، خصم التأمين، ملاحظات — والباقي يتحسب تلقائياً من الحركات اليومية</span></div>
   <div class="tblwrap"><table><thead><tr><th>الاسم</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>ملاحظات</th></tr></thead>
-  <tbody>${list.map(e=>{const r=rows[e.id];return `<tr><td class="name">${esc(e.name)}</td>${COLS.map(([k])=>EDITABLE[k]
-    ?`<td><input type="number" step="any" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
-    :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
-    <td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td></tr>`}).join('')}</tbody>
+  <tbody id="payRows">${payRows(rows)}</tbody>
   <tfoot><tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
 }
 function setMonthly(empId,key,val){
