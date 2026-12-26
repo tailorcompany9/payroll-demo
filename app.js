@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const fmt=v=>{v=Math.round((+v||0)*1000)/1000;return v.toLocaleString('en-US',{maximumFractionDigits:3})};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let state=JSON.parse(localStorage.getItem('payroll-demo-v1')||'null');
-let page='home', curMonth=null, search='', deptFilter='', stmtEmp=null;
+let page='home', curMonth=null, search='', deptFilter='', stmtEmp=null, editingPayEmp=null;
 function save(){localStorage.setItem('payroll-demo-v1',JSON.stringify(state));toast('تم الحفظ ✓')}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2200)}
 async function init(){
@@ -18,7 +18,7 @@ months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2
 }
 const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
 function renderNav(){$('#nav').innerHTML=PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}
-function go(p){page=p;search='';renderNav();render();window.scrollTo(0,0)}
+function go(p){page=p;search='';editingPayEmp=null;renderNav();render();window.scrollTo(0,0)}
 function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)}
 function render(){({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
 
@@ -180,23 +180,46 @@ function delMove(id){const m=state.movements.find(m=>m.id===id);if(m&&confirm('�
 
 /* ---------- الرواتب الشهرية ---------- */
 const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['cash','المطلوب كاش'],['remaining','متبقي عليه']];
-const EDITABLE={salary:1,rate1:1,rate2:1,insurance:1,bank:1,pieces:1,model:1,deduct:1,insDed:1};
-function payRows(rows){return state.employees.filter(e=>(e.dept||e.job||e.salary||e.rate1)&&(!search||e.name.includes(search))).map(e=>{const r=rows[e.id];return `<tr>${empNameCell(e)}${COLS.map(([k])=>EDITABLE[k]
+const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
+/* الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك: عرض فقط،
+   وما تتعدلش غير بعد دوس «تعديل»، وما تتطبقش غير بعد دوس «حفظ» */
+const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
+function payRows(rows){return state.employees.filter(e=>(e.dept||e.job||e.salary||e.rate1)&&(!search||e.name.includes(search))).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}<td class="actcell" style="white-space:nowrap">${ed
+    ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
+    :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td>${COLS.map(([k])=>GUARDED[k]
+    ?(ed?`<td><input type="number" step="any" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
+        :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
+    :EDITABLE[k]
     ?`<td><input type="number" step="any" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
     :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
     <td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td></tr>`}).join('')}
+function startPayEdit(id){editingPayEmp=id;updatePayRows();const i=document.querySelector(`input[data-pay-emp="${id}"]`);if(i){i.focus();i.select()}}
+function cancelPayEdit(){editingPayEmp=null;updatePayRows()}
+function savePayEdit(empId){
+  const oldRow=(computeAll(state)[curMonth]||{})[empId]||{};
+  const inputs=[...document.querySelectorAll(`input[data-pay-emp="${empId}"]`)];
+  state.monthly[curMonth]=state.monthly[curMonth]||{};
+  state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
+  let changed=0;
+  for(const inp of inputs){const k=inp.dataset.payKey;const v=parseFloat(inp.value)||0;
+    if(String(oldRow[k]??'')!==String(v)){state.monthly[curMonth][empId][k]=v;changed++;
+      logEdit(empId,`تعديل ${MONTHLY_LABELS[k]||k} في ${makeMonth(curMonth).label}: من ${fmt(oldRow[k])} إلى ${fmt(v)}`);}}
+  editingPayEmp=null;
+  if(changed)save();else toast('ما فيش تغيير يتحفظ');
+  pgPayroll();
+}
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const b=$('#payRows');if(b)b.innerHTML=payRows(computeAll(state)[curMonth])}
 function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];const t=monthTotals(rows);
   $('#main').innerHTML=`
-  <div class="toolbar"><select onchange="curMonth=this.value;pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
+  <div class="toolbar"><select onchange="curMonth=this.value;editingPayEmp=null;pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
   <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>
-  <span>الشهر الحالي بيظهر ويتحسب أوتوماتيك أول ما يبدأ. الخانات البيضاء قابلة للتعديل: الراتب الأساسي، العمولة، عمولة الموديل، التأمين، البنك، عدد القطع، الموديل، يخصم، خصم التأمين، ملاحظات — تعديل الراتب والعمولة والتأمين والبنك يسري من الشهر ده واللي بعده بس وما يغيّرش اللي قبله. اضغط اسم الموظف لعرض تعديلاته</span></div>
-  <div class="tblwrap"><table><thead><tr><th>الاسم</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>ملاحظات</th></tr></thead>
+  <span>الشهر الحالي بيظهر ويتحسب أوتوماتيك أول ما يبدأ. الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك للعرض بس، ودوس «تعديل» جنب الموظف عشان تعدّلهم وبعدين «حفظ» عشان يتطبقوا، ويسري التعديل من الشهر ده واللي بعده بس وما يغيّرش اللي قبله. الخانات البيضاء التانية قابلة للتعديل على طول: عدد القطع، الموديل، يخصم، خصم التأمين، ملاحظات. اضغط اسم الموظف لعرض تعديلاته</span></div>
+  <div class="tblwrap"><table><thead><tr><th>الاسم</th><th>تعديل</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>ملاحظات</th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
-  <tfoot><tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
+  <tfoot><tr><td class="name">الإجمالي</td><td></td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
 }
 const MONTHLY_LABELS={salary:'الراتب الأساسي',rate1:'العمولة',rate2:'عمولة الموديل',insurance:'التأمين',bank:'البنك',pieces:'عدد القطع',model:'الموديل',deduct:'يخصم',insDed:'خصم التأمين',notes:'ملاحظات'};
 function setMonthly(empId,key,val){
