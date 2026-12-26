@@ -87,16 +87,22 @@ function computeAll(state) {
       const prevBalance = p ? p.remaining : sum('ما قبله');
       const totalOwed = residence + loan + deductions + otherDed + prevBalance;
       const deduct = n(man.deduct);           // يخصم
-      const insDed = n(man.insDed);           // خصم التامين
-      // التأمين قابل للتعديل في أي شهر: التعديل يسري من الشهر ده واللي بعده بس
-      const insurance = man.insurance != null ? n(man.insurance) : !p ? n(emp.insurance) : insDed === 0 ? p.insurance : 20 - insDed;
+      // التأمين بيتخصم مرة واحدة في السنة: لو اتخصم في شهر، باقي شهور
+      // السنة ما يجيش عليه تأمين ولا يتخصم تاني، ويرجع أول السنة اللي بعدها.
+      // مبلغ التأمين الأساسي قابل للتعديل في أي شهر ويسري من الشهر ده وطالع.
+      const insBase = man.insurance != null ? n(man.insurance) : p ? p.insBase : n(emp.insurance);
+      const insYear = month.key.slice(0, 4);
+      const insDoneThisYear = !!(p && p.insYear === insYear && p.insDeductedYear);
+      const insDed = insDoneThisYear ? 0 : n(man.insDed);   // خصم التامين الفعلي
+      const insurance = insDoneThisYear ? 0 : insDed > 0 ? Math.max(insBase - insDed, 0) : insBase;
+      const insDeductedYear = insDoneThisYear || insDed > 0;
       const cash = totalDue - deduct - insDed - bank;   // المطلوب كاش
       const remaining = totalOwed - deduct;             // متبقي عليه
       rows[emp.id] = {
         empId: emp.id, name: emp.name, salary, rate1, rate2, pieces, model,
         overtime, bonus, otherAdd, absenceDays, absenceDed, totalDue,
         residence, loan, deductions, otherDed, prevBalance, totalOwed,
-        deduct, insurance, insDed, bank, cash, remaining, kashf, notes: man.notes || '',
+        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, cash, remaining, kashf, notes: man.notes || '',
       };
     }
     result[month.key] = rows;
