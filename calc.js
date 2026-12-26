@@ -1,39 +1,69 @@
 // Payroll calculation engine — same rules as the original workbook,
 // with the silent faults fixed (daily movements now reach the months).
-// The user determines which months are shown: state.months is a list of
-// 'YYYY-MM' strings; when absent the original Dec 2026–Dec 2027 range is used.
+// Monthly payroll is automatic: every month from the start month up to the
+// current month is generated and calculated as soon as that month begins;
+// future months never appear in monthly payroll. The user only chooses
+// which months show in the employee statement (state.statementMonths).
 const MONTH_NAMES = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const LEGACY_KEYS = { DES:'2026-12', JAN:'2027-01', FEB:'2027-02', MAR:'2027-03', APR:'2027-04', MAY:'2027-05', JUN:'2027-06', JUL:'2027-07', AUG:'2027-08', SEP:'2027-09', OCT:'2027-10', NOV:'2027-11', DES27:'2027-12' };
+const DEFAULT_START = '2026-12';
+const YM_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 function makeMonth(ym){ const [y,m]=String(ym).split('-').map(Number); return { key:ym, label:`${MONTH_NAMES[m-1]} ${y}`, date:`${ym}-01` }; }
 const MONTHS = Object.values(LEGACY_KEYS).map(makeMonth);
-function monthsOf(state){
-  const list = (state && Array.isArray(state.months) && state.months.length ? state.months : Object.values(LEGACY_KEYS))
-    .filter(ym=>/^\d{4}-(0[1-9]|1[0-2])$/.test(ym));
-  return [...new Set(list)].sort().map(makeMonth);
+function ymIndex(ym){ const [y,m]=ym.split('-').map(Number); return y*12+(m-1); }
+function ymFromIndex(i){ return `${Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`; }
+function currentYm(now){ const d=now instanceof Date?now:new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+function validYms(list){ return [...new Set((Array.isArray(list)?list:[]).filter(ym=>YM_RE.test(ym)))].sort(); }
+function startYm(state, now){
+  const cur=currentYm(now);
+  const candidates=[];
+  if(state && YM_RE.test(state.startMonth||'')) candidates.push(state.startMonth);
+  candidates.push(...validYms(state&&state.months));
+  candidates.push(...Object.keys((state&&state.monthly)||{}).filter(ym=>YM_RE.test(ym)));
+  for(const mv of (state&&state.movements)||[]){ const ym=String(mv.date||'').slice(0,7); if(YM_RE.test(ym)) candidates.push(ym); }
+  const past=candidates.filter(ym=>ym<=cur).sort();
+  if(past.length) return past[0];
+  return DEFAULT_START<=cur?DEFAULT_START:cur;
 }
-// Migrate saved data: legacy monthly keys (DES/JAN/…) become 'YYYY-MM',
-// and state.months is filled with the original range when missing.
-function normalizeState(state){
+function monthRange(from,to){ const out=[]; for(let i=ymIndex(from);i<=ymIndex(to);i++) out.push(ymFromIndex(i)); return out; }
+// Automatic months for monthly payroll/home/export: start month .. current month.
+function autoMonthKeys(state, now){ return monthRange(startYm(state,now), currentYm(now)); }
+function monthsOf(state, now){ return autoMonthKeys(state,now).map(makeMonth); }
+// Months the user chose for the statement only; defaults to the automatic ones.
+function statementMonthKeys(state, now){
+  const chosen=validYms(state&&state.statementMonths);
+  return chosen.length?chosen:autoMonthKeys(state,now);
+}
+function statementMonthsOf(state, now){ return statementMonthKeys(state,now).map(makeMonth); }
+// Every month that must be calculated: continuous from the earliest needed
+// month to the latest, so carry-forward stays correct even when the
+// statement skips a month or includes a future one.
+function calcMonthKeys(state, now){
+  const keys=[...autoMonthKeys(state,now), ...statementMonthKeys(state,now)].sort();
+  return monthRange(keys[0], keys[keys.length-1]);
+}
+function normalizeState(state, now){
   if(!state) return state;
   state.monthly = state.monthly || {};
   for(const [oldKey,ym] of Object.entries(LEGACY_KEYS)){
     if(state.monthly[oldKey] && !state.monthly[ym]) state.monthly[ym]=state.monthly[oldKey];
     delete state.monthly[oldKey];
   }
-  if(!Array.isArray(state.months) || !state.months.length) state.months = Object.values(LEGACY_KEYS);
-  state.months = [...new Set(state.months.filter(ym=>/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)))].sort();
-  if(!state.months.length) state.months = Object.values(LEGACY_KEYS);
+  state.startMonth = startYm(state, now);
+  state.months = autoMonthKeys(state, now);
+  const chosen=validYms(state.statementMonths);
+  state.statementMonths = chosen.length?chosen:[...state.months];
   return state;
 }
 const MOVE_TYPES = ['أوفر تايم', 'مكافئات', 'إضافات اخري', 'غياب', 'اقامه', 'سلفه', 'خصومات', 'خصومات اخري', 'ما قبله'];
 const n = (v) => (typeof v === 'number' && isFinite(v) ? v : parseFloat(v) || 0);
 
-// state: { employees:[], movements:[{id,date,empId,type,amount,note}], months:['YYYY-MM'],
+// state: { employees:[], movements:[{id,date,empId,type,amount,note}], startMonth:'YYYY-MM', statementMonths:['YYYY-MM'],
 //          monthly:{ 'YYYY-MM':{ empId:{pieces,model,deduct,insDed,notes,salary,rate1,rate2,bank} } } }
 function computeAll(state) {
   const result = {}; // monthKey -> { empId: row }
   let prev = null;
-  for (const month of monthsOf(state)) {
+  for (const month of calcMonthKeys(state).map(makeMonth)) {
     const rows = {};
     for (const emp of state.employees) {
       const man = (state.monthly[month.key] || {})[emp.id] || {};
@@ -76,4 +106,4 @@ function monthTotals(rows) {
     t[k] = (t[k] || 0) + (r[k] || 0);
   return t;
 }
-if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, makeMonth, normalizeState, LEGACY_KEYS };
+if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, makeMonth, normalizeState, LEGACY_KEYS };

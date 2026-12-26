@@ -14,7 +14,7 @@ async function init(){
 {id:5,date:'2027-01-08',empId:1,type:'خصومات',amount:10,note:'تجريبي'},
 {id:6,date:'2027-01-20',empId:12,type:'أوفر تايم',amount:40,note:'تجريبي'}],
 months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],monthly:{'2026-12':{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15}},'2027-01':{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
-  normalizeState(state);if(!state.months.includes(curMonth))curMonth=state.months[0];stmtEmp=state.employees[0]?.id;renderNav();render();
+  normalizeState(state);curMonth=state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;renderNav();render();
 }
 const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
 function renderNav(){$('#nav').innerHTML=PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}
@@ -23,15 +23,16 @@ function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.
 function render(){({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
 
 
-/* ---------- تحديد الشهور ---------- */
+/* ---------- الشهور: الرواتب أوتوماتيك، والتحديد لكشف الحساب بس ---------- */
 function months(){return monthsOf(state)}
-function curMonthObj(){return months().find(m=>m.key===curMonth)||months()[0]}
-function monthsBtn(){return `<button class="ghost" onclick="monthsForm()">🗓 تحديد الشهور</button>`}
+function stmtMonths(){return statementMonthsOf(state)}
+function curMonthObj(){return months().find(m=>m.key===curMonth)||months()[months().length-1]}
+function monthsBtn(){return `<button class="ghost" onclick="monthsForm()">🗓 تحديد شهور كشف الحساب</button>`}
 function monthsForm(){
-  const dlg=$('#dlg');const ms=months();
-  dlg.innerHTML=`<h2>🗓 تحديد الشهور اللي تظهر</h2>
-  <p style="margin:4px 0 12px;line-height:1.8">انت اللي تحدد الشهور: ضيف شهر، أو امسح شهر، أو حدد فترة من شهر لشهر. حذف شهر بيخفيه بس وبياناته محفوظة، لو رجّعته هتلاقيها زي ما هي. «متبقي عليه» بيترحّل من الشهر اللي قبله في القائمة.</p>
-  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">${ms.map(m=>`<span style="background:#eef6f1;border:1px solid #cfe0d7;border-radius:20px;padding:5px 12px">${m.label} <button class="danger" style="padding:1px 8px" onclick="delMonth('${m.key}')" title="حذف الشهر">✕</button></span>`).join('')}</div>
+  const dlg=$('#dlg');const ms=stmtMonths();
+  dlg.innerHTML=`<h2>🗓 تحديد شهور كشف الحساب</h2>
+  <p style="margin:4px 0 12px;line-height:1.8">التحديد ده لكشف الحساب بس. الرواتب الشهرية أوتوماتيك: أول ما الشهر يبدأ بيتحسب على طول من غير ما تحدده.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">${ms.map(m=>`<span style="background:#eef6f1;border:1px solid #cfe0d7;border-radius:20px;padding:5px 12px">${m.label} <button class="danger" style="padding:1px 8px" onclick="delMonth('${m.key}')" title="حذف الشهر من كشف الحساب">✕</button></span>`).join('')}</div>
   <form class="grid" method="dialog" onsubmit="addMonth(event)">
   <label>إضافة شهر<input name="ym" type="month" required></label>
   <div style="display:flex;gap:8px;align-items:end"><button class="act">➕ إضافة الشهر</button></div></form>
@@ -42,17 +43,17 @@ function monthsForm(){
   <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إغلاق</button></div></form>`;
   dlg.showModal();
 }
-function refreshMonths(){normalizeState(state);if(!state.months.includes(curMonth))curMonth=state.months[0];save();monthsForm();render()}
+function refreshMonths(){normalizeState(state);save();monthsForm();render()}
 function addMonth(ev){ev.preventDefault();const ym=new FormData(ev.target).get('ym');if(!ym)return;
-  if(state.months.includes(ym)){toast('الشهر ده موجود أصلاً');return}
-  state.months.push(ym);refreshMonths();}
-function delMonth(ym){if(state.months.length<=1){toast('لازم يفضل شهر واحد على الأقل');return}
-  state.months=state.months.filter(m=>m!==ym);refreshMonths();}
+  if(state.statementMonths.includes(ym)){toast('الشهر ده موجود أصلاً');return}
+  state.statementMonths.push(ym);refreshMonths();}
+function delMonth(ym){if(state.statementMonths.length<=1){toast('لازم يفضل شهر واحد على الأقل');return}
+  state.statementMonths=state.statementMonths.filter(m=>m!==ym);refreshMonths();}
 function setMonthRange(ev){ev.preventDefault();const f=new FormData(ev.target);
   let [y1,m1]=f.get('from').split('-').map(Number);const [y2,m2]=f.get('to').split('-').map(Number);
   if(y1*12+m1>y2*12+m2){toast('شهر البداية بعد شهر النهاية');return}
   const list=[];while(y1*12+m1<=y2*12+m2){list.push(`${y1}-${String(m1).padStart(2,'0')}`);m1++;if(m1>12){m1=1;y1++}if(list.length>120){toast('الفترة كبيرة قوي، أقصى حاجة 120 شهر');return}}
-  state.months=list;refreshMonths();}
+  state.statementMonths=list;refreshMonths();}
 
 /* ---------- الرئيسية ---------- */
 function pgHome(){
@@ -66,7 +67,7 @@ function pgHome(){
     <div class="card"><div class="t">رواتب ${curMonthObj().label} (بنك + كاش)</div><div class="v green">${fmt(t0.bank+t0.cash)} د.ك</div></div>
     <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${t0.remaining?'red':''}">${fmt(t0.remaining)} د.ك</div></div>
   </div>
-  <div class="panel"><h2>ملخص الشهور</h2><div class="toolbar">${monthsBtn()}<span>الشهور المعروضة: ${months().length} — من ${months()[0].label} إلى ${months()[months().length-1].label}</span></div><div class="tblwrap" style="max-height:none"><table>
+  <div class="panel"><h2>ملخص الشهور</h2><div class="toolbar"><span>الشهور بتتولد وتتحسب أوتوماتيك أول ما الشهر يبدأ — من ${months()[0].label} إلى ${months()[months().length-1].label}</span></div><div class="tblwrap" style="max-height:none"><table>
   <thead><tr><th>الشهر</th><th>الرواتب (بنك+كاش)</th><th>بنك</th><th>كاش</th><th>سلف الشهر</th><th>إجمالي ما لهم</th><th>متبقي عليهم</th></tr></thead>
   <tbody>${rows}</tbody></table></div></div>`;
 }
@@ -74,7 +75,7 @@ function pgHome(){
 /* ---------- الموظفون ---------- */
 function empList(){return state.employees.filter(e=>(!search||e.name.includes(search))&&(!deptFilter||e.dept.trim()===deptFilter))}
 function empRows(){return empList().map(e=>`<tr><td>${e.id}</td><td class="name">${esc(e.name)}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td>${fmt(e.insurance)}</td>
-  <td><button class="ghost" onclick="empForm(${e.id})">تعديل</button></td></tr>`).join('')}
+  <td style="white-space:nowrap"><button class="ghost" onclick="empForm(${e.id})">تعديل</button> <button class="danger" onclick="delEmp(${e.id})">حذف</button></td></tr>`).join('')}
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updateEmpRows(){const b=$('#empRows');if(b)b.innerHTML=empRows();const c=$('#empCount');if(c)c.textContent=empList().length+' موظف'}
 function pgEmployees(){
@@ -101,6 +102,16 @@ function saveEmp(ev,id){
   if(id)Object.assign(state.employees.find(x=>x.id===id),d);
   else state.employees.push({id:Math.max(0,...state.employees.map(x=>x.id))+1,...d});
   $('#dlg').close();save();pgEmployees();
+}
+
+function delEmp(id){
+  const e=state.employees.find(x=>x.id===id);if(!e)return;
+  if(!confirm(`حذف الموظف «${e.name}»؟\nهيتمسح الموظف وحركاته اليومية وبيانات رواتبه الشهرية، ومش هينفع التراجع.`))return;
+  state.employees=state.employees.filter(x=>x.id!==id);
+  state.movements=state.movements.filter(m=>m.empId!==id);
+  for(const ym of Object.keys(state.monthly||{})) delete state.monthly[ym][id];
+  if(stmtEmp===id)stmtEmp=realEmps()[0]?.id;
+  save();pgEmployees();
 }
 
 /* ---------- الحركات اليومية ---------- */
@@ -146,8 +157,8 @@ function pgPayroll(){
   $('#main').innerHTML=`
   <div class="toolbar"><select onchange="curMonth=this.value;pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
   <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
-  <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}
-  <span>الخانات البيضاء قابلة للإدخال: عدد القطع، الموديل، يخصم، خصم التأمين، ملاحظات — والباقي يتحسب تلقائياً من الحركات اليومية</span></div>
+  <button class="ghost" onclick="window.print()">🖨 طباعة</button>
+  <span>الشهر الحالي بيظهر ويتحسب أوتوماتيك أول ما يبدأ. الخانات البيضاء قابلة للإدخال: عدد القطع، الموديل، يخصم، خصم التأمين، ملاحظات — والباقي يتحسب تلقائياً من الحركات اليومية</span></div>
   <div class="tblwrap"><table><thead><tr><th>الاسم</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>ملاحظات</th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
   <tfoot><tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
@@ -166,13 +177,13 @@ function pgStatement(){
   <div class="toolbar"><select onchange="stmtEmp=+this.value;pgStatement()">${realEmps().map(e=>`<option value="${e.id}" ${stmtEmp===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}</div>
   <div class="tblwrap"><table><thead><tr><th>الشهر</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
-  <tbody>${months().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+  <tbody>${stmtMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
 }
 
 /* ---------- تصدير إكسيل ---------- */
 function pgExport(){
   $('#main').innerHTML=`<div class="panel"><h2>📥 تنزيل شيت إكسيل طبق الأصل من ملفك</h2>
-  <p>ينزّل نفس ملفك بنفس الصفحات والتنسيق والمعادلات: الرئيسية، بيانات الموظفين، الحركات اليومية، الشهور اللي حددتها (${months()[0].label} إلى ${months()[months().length-1].label}، وملف الإكسيل بياخد لحد 13 شهر)، وكشف حساب — محدّثاً ببيانات البرنامج الحالية، ومع إصلاح الأخطاء الصامتة التي كانت تمنع الحركات اليومية من الوصول للشهور.</p>
+  <p>ينزّل نفس ملفك بنفس الصفحات والتنسيق والمعادلات: الرئيسية، بيانات الموظفين، الحركات اليومية، الشهور الأوتوماتيك (${months()[0].label} إلى ${months()[months().length-1].label}، وملف الإكسيل بياخد آخر 13 شهر)، وكشف حساب — محدّثاً ببيانات البرنامج الحالية، ومع إصلاح الأخطاء الصامتة التي كانت تمنع الحركات اليومية من الوصول للشهور.</p>
   <button class="act" onclick="doExport()">تنزيل شيت الإكسيل</button>
   <div id="expMsg" style="margin-top:12px"></div></div>
   <div class="panel"><h2>نسخة احتياطية من بيانات البرنامج</h2>
@@ -187,7 +198,7 @@ async function doExport(){
   }catch(e){msg.innerHTML=`<div class="err">حدث خطأ: ${esc(e.message)}</div>`}
 }
 function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='نسخة-احتياطية-الرواتب.json';a.click()}
-function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{state=normalizeState(JSON.parse(t));curMonth=state.months[0];save();render()})}
+function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{state=normalizeState(JSON.parse(t));curMonth=state.months[state.months.length-1];save();render()})}
 
 /* ---------- مراجعة الشيت ---------- */
 function pgAudit(){
