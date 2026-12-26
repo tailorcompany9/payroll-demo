@@ -1,28 +1,39 @@
 // Payroll calculation engine — same rules as the original workbook,
 // with the silent faults fixed (daily movements now reach the months).
-const MONTHS = [
-  { key: 'DES', label: 'ديسمبر 2026', date: '2026-12-01' },
-  { key: 'JAN', label: 'يناير 2027', date: '2027-01-01' },
-  { key: 'FEB', label: 'فبراير 2027', date: '2027-02-01' },
-  { key: 'MAR', label: 'مارس 2027', date: '2027-03-01' },
-  { key: 'APR', label: 'أبريل 2027', date: '2027-04-01' },
-  { key: 'MAY', label: 'مايو 2027', date: '2027-05-01' },
-  { key: 'JUN', label: 'يونيو 2027', date: '2027-06-01' },
-  { key: 'JUL', label: 'يوليو 2027', date: '2027-07-01' },
-  { key: 'AUG', label: 'أغسطس 2027', date: '2027-08-01' },
-  { key: 'SEP', label: 'سبتمبر 2027', date: '2027-09-01' },
-  { key: 'OCT', label: 'أكتوبر 2027', date: '2027-10-01' },
-  { key: 'NOV', label: 'نوفمبر 2027', date: '2027-11-01' },
-  { key: 'DES27', label: 'ديسمبر 2027', date: '2027-12-01' },
-];
+// The user determines which months are shown: state.months is a list of
+// 'YYYY-MM' strings; when absent the original Dec 2026–Dec 2027 range is used.
+const MONTH_NAMES = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const LEGACY_KEYS = { DES:'2026-12', JAN:'2027-01', FEB:'2027-02', MAR:'2027-03', APR:'2027-04', MAY:'2027-05', JUN:'2027-06', JUL:'2027-07', AUG:'2027-08', SEP:'2027-09', OCT:'2027-10', NOV:'2027-11', DES27:'2027-12' };
+function makeMonth(ym){ const [y,m]=String(ym).split('-').map(Number); return { key:ym, label:`${MONTH_NAMES[m-1]} ${y}`, date:`${ym}-01` }; }
+const MONTHS = Object.values(LEGACY_KEYS).map(makeMonth);
+function monthsOf(state){
+  const list = (state && Array.isArray(state.months) && state.months.length ? state.months : Object.values(LEGACY_KEYS))
+    .filter(ym=>/^\d{4}-(0[1-9]|1[0-2])$/.test(ym));
+  return [...new Set(list)].sort().map(makeMonth);
+}
+// Migrate saved data: legacy monthly keys (DES/JAN/…) become 'YYYY-MM',
+// and state.months is filled with the original range when missing.
+function normalizeState(state){
+  if(!state) return state;
+  state.monthly = state.monthly || {};
+  for(const [oldKey,ym] of Object.entries(LEGACY_KEYS)){
+    if(state.monthly[oldKey] && !state.monthly[ym]) state.monthly[ym]=state.monthly[oldKey];
+    delete state.monthly[oldKey];
+  }
+  if(!Array.isArray(state.months) || !state.months.length) state.months = Object.values(LEGACY_KEYS);
+  state.months = [...new Set(state.months.filter(ym=>/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)))].sort();
+  if(!state.months.length) state.months = Object.values(LEGACY_KEYS);
+  return state;
+}
 const MOVE_TYPES = ['أوفر تايم', 'مكافئات', 'إضافات اخري', 'غياب', 'اقامه', 'سلفه', 'خصومات', 'خصومات اخري', 'ما قبله'];
 const n = (v) => (typeof v === 'number' && isFinite(v) ? v : parseFloat(v) || 0);
 
-// state: { employees:[], movements:[{id,date,empId,type,amount,note}], monthly:{ monthKey:{ empId:{pieces,model,deduct,insDed,notes,salary,rate1,rate2,bank} } } }
+// state: { employees:[], movements:[{id,date,empId,type,amount,note}], months:['YYYY-MM'],
+//          monthly:{ 'YYYY-MM':{ empId:{pieces,model,deduct,insDed,notes,salary,rate1,rate2,bank} } } }
 function computeAll(state) {
   const result = {}; // monthKey -> { empId: row }
   let prev = null;
-  for (const month of MONTHS) {
+  for (const month of monthsOf(state)) {
     const rows = {};
     for (const emp of state.employees) {
       const man = (state.monthly[month.key] || {})[emp.id] || {};
@@ -61,8 +72,8 @@ function computeAll(state) {
 }
 function monthTotals(rows) {
   const t = {};
-  for (const r of Object.values(rows)) for (const k of ['salary','overtime','bonus','otherAdd','absenceDed','totalDue','residence','loan','deductions','otherDed','prevBalance','totalOwed','deduct','insDed','bank','cash','remaining','pieces','model'])
+  for (const r of Object.values(rows || {})) for (const k of ['salary','overtime','bonus','otherAdd','absenceDed','totalDue','residence','loan','deductions','otherDed','prevBalance','totalOwed','deduct','insDed','bank','cash','remaining','pieces','model'])
     t[k] = (t[k] || 0) + (r[k] || 0);
   return t;
 }
-if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals };
+if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, makeMonth, normalizeState, LEGACY_KEYS };

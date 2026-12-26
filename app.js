@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const fmt=v=>{v=Math.round((+v||0)*1000)/1000;return v.toLocaleString('en-US',{maximumFractionDigits:3})};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let state=JSON.parse(localStorage.getItem('payroll-demo-v1')||'null');
-let page='home', curMonth='DES', search='', deptFilter='', stmtEmp=null;
+let page='home', curMonth=null, search='', deptFilter='', stmtEmp=null;
 function save(){localStorage.setItem('payroll-demo-v1',JSON.stringify(state));toast('تم الحفظ ✓')}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2200)}
 async function init(){
@@ -13,8 +13,8 @@ async function init(){
 {id:4,date:'2026-12-15',empId:7,type:'مكافئات',amount:25,note:'تجريبي'},
 {id:5,date:'2027-01-08',empId:1,type:'خصومات',amount:10,note:'تجريبي'},
 {id:6,date:'2027-01-20',empId:12,type:'أوفر تايم',amount:40,note:'تجريبي'}],
-monthly:{DES:{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15}},JAN:{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
-  stmtEmp=state.employees[0]?.id;renderNav();render();
+months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],monthly:{'2026-12':{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15}},'2027-01':{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
+  normalizeState(state);if(!state.months.includes(curMonth))curMonth=state.months[0];stmtEmp=state.employees[0]?.id;renderNav();render();
 }
 const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
 function renderNav(){$('#nav').innerHTML=PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}
@@ -22,19 +22,51 @@ function go(p){page=p;search='';renderNav();render();window.scrollTo(0,0)}
 function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)}
 function render(){({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
 
+
+/* ---------- تحديد الشهور ---------- */
+function months(){return monthsOf(state)}
+function curMonthObj(){return months().find(m=>m.key===curMonth)||months()[0]}
+function monthsBtn(){return `<button class="ghost" onclick="monthsForm()">🗓 تحديد الشهور</button>`}
+function monthsForm(){
+  const dlg=$('#dlg');const ms=months();
+  dlg.innerHTML=`<h2>🗓 تحديد الشهور اللي تظهر</h2>
+  <p style="margin:4px 0 12px;line-height:1.8">انت اللي تحدد الشهور: ضيف شهر، أو امسح شهر، أو حدد فترة من شهر لشهر. حذف شهر بيخفيه بس وبياناته محفوظة، لو رجّعته هتلاقيها زي ما هي. «متبقي عليه» بيترحّل من الشهر اللي قبله في القائمة.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">${ms.map(m=>`<span style="background:#eef6f1;border:1px solid #cfe0d7;border-radius:20px;padding:5px 12px">${m.label} <button class="danger" style="padding:1px 8px" onclick="delMonth('${m.key}')" title="حذف الشهر">✕</button></span>`).join('')}</div>
+  <form class="grid" method="dialog" onsubmit="addMonth(event)">
+  <label>إضافة شهر<input name="ym" type="month" required></label>
+  <div style="display:flex;gap:8px;align-items:end"><button class="act">➕ إضافة الشهر</button></div></form>
+  <form class="grid" method="dialog" onsubmit="setMonthRange(event)" style="margin-top:12px">
+  <label>من شهر<input name="from" type="month" value="${ms[0].key}" required></label>
+  <label>إلى شهر<input name="to" type="month" value="${ms[ms.length-1].key}" required></label>
+  <div style="display:flex;gap:8px;align-items:end"><button class="act">تطبيق الفترة</button>
+  <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إغلاق</button></div></form>`;
+  dlg.showModal();
+}
+function refreshMonths(){normalizeState(state);if(!state.months.includes(curMonth))curMonth=state.months[0];save();monthsForm();render()}
+function addMonth(ev){ev.preventDefault();const ym=new FormData(ev.target).get('ym');if(!ym)return;
+  if(state.months.includes(ym)){toast('الشهر ده موجود أصلاً');return}
+  state.months.push(ym);refreshMonths();}
+function delMonth(ym){if(state.months.length<=1){toast('لازم يفضل شهر واحد على الأقل');return}
+  state.months=state.months.filter(m=>m!==ym);refreshMonths();}
+function setMonthRange(ev){ev.preventDefault();const f=new FormData(ev.target);
+  let [y1,m1]=f.get('from').split('-').map(Number);const [y2,m2]=f.get('to').split('-').map(Number);
+  if(y1*12+m1>y2*12+m2){toast('شهر البداية بعد شهر النهاية');return}
+  const list=[];while(y1*12+m1<=y2*12+m2){list.push(`${y1}-${String(m1).padStart(2,'0')}`);m1++;if(m1>12){m1=1;y1++}if(list.length>120){toast('الفترة كبيرة قوي، أقصى حاجة 120 شهر');return}}
+  state.months=list;refreshMonths();}
+
 /* ---------- الرئيسية ---------- */
 function pgHome(){
   const all=computeAll(state);
-  const rows=MONTHS.map(m=>{const t=monthTotals(all[m.key]);return `<tr><td class="name">${m.label}</td><td>${fmt(t.bank+t.cash)}</td><td>${fmt(t.bank)}</td><td>${fmt(t.cash)}</td><td>${fmt(t.loan)}</td><td>${fmt(t.totalDue)}</td><td>${fmt(t.remaining)}</td></tr>`}).join('');
+  const rows=months().map(m=>{const t=monthTotals(all[m.key]);return `<tr><td class="name">${m.label}</td><td>${fmt(t.bank+t.cash)}</td><td>${fmt(t.bank)}</td><td>${fmt(t.cash)}</td><td>${fmt(t.loan)}</td><td>${fmt(t.totalDue)}</td><td>${fmt(t.remaining)}</td></tr>`}).join('');
   const t0=monthTotals(all[curMonth]);
   $('#main').innerHTML=`
   <div class="cards">
     <div class="card"><div class="t">الموظفون الفعليون</div><div class="v">${realEmps().length}</div></div>
     <div class="card"><div class="t">الحركات اليومية المسجلة</div><div class="v">${state.movements.length}</div></div>
-    <div class="card"><div class="t">رواتب ${MONTHS.find(m=>m.key===curMonth).label} (بنك + كاش)</div><div class="v green">${fmt(t0.bank+t0.cash)} د.ك</div></div>
+    <div class="card"><div class="t">رواتب ${curMonthObj().label} (بنك + كاش)</div><div class="v green">${fmt(t0.bank+t0.cash)} د.ك</div></div>
     <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${t0.remaining?'red':''}">${fmt(t0.remaining)} د.ك</div></div>
   </div>
-  <div class="panel"><h2>ملخص الشهور</h2><div class="tblwrap" style="max-height:none"><table>
+  <div class="panel"><h2>ملخص الشهور</h2><div class="toolbar">${monthsBtn()}<span>الشهور المعروضة: ${months().length} — من ${months()[0].label} إلى ${months()[months().length-1].label}</span></div><div class="tblwrap" style="max-height:none"><table>
   <thead><tr><th>الشهر</th><th>الرواتب (بنك+كاش)</th><th>بنك</th><th>كاش</th><th>سلف الشهر</th><th>إجمالي ما لهم</th><th>متبقي عليهم</th></tr></thead>
   <tbody>${rows}</tbody></table></div></div>`;
 }
@@ -76,21 +108,24 @@ function pgMovements(){
   <span>الأوفر تايم والمكافئات والإضافات تزيد الراتب، والغياب بالأيام، والإقامة والسلفة والخصومات تدخل في «ما عليه»</span></div>
   <div class="tblwrap"><table><thead><tr><th>التاريخ</th><th>اسم الموظف</th><th>الحركة</th><th>المبلغ / الأيام</th><th>بيان</th><th></th></tr></thead>
   <tbody>${list.map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td>${esc(m.note)}</td>
-  <td><button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="6">لا توجد حركات مسجلة بعد</td></tr>'}</tbody></table></div>`;
+  <td style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="6">لا توجد حركات مسجلة بعد</td></tr>'}</tbody></table></div>`;
 }
-function moveForm(){
+function moveForm(id){
   const dlg=$('#dlg');const today=new Date().toISOString().slice(0,10);
-  dlg.innerHTML=`<h2>حركة يومية جديدة</h2><form class="grid" method="dialog" onsubmit="saveMove(event)">
-  <label>التاريخ<input name="date" type="date" value="${today}" required></label>
-  <label>اسم الموظف<select name="empId">${realEmps().map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label>
-  <label>الحركة<select name="type">${MOVE_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label>
-  <label>المبلغ (أو أيام الغياب)<input name="amount" type="number" step="any" required></label>
-  <label>بيان<input name="note"></label>
+  const mv=id?state.movements.find(m=>m.id===id):null;
+  dlg.innerHTML=`<h2>${mv?'تعديل حركة يومية':'حركة يومية جديدة'}</h2><form class="grid" method="dialog" onsubmit="saveMove(event,${mv?mv.id:0})">
+  <label>التاريخ<input name="date" type="date" value="${mv?esc(mv.date):today}" required></label>
+  <label>اسم الموظف<select name="empId">${realEmps().map(e=>`<option value="${e.id}" ${mv&&mv.empId===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>
+  <label>الحركة<select name="type">${MOVE_TYPES.map(t=>`<option ${mv&&mv.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
+  <label>المبلغ (أو أيام الغياب)<input name="amount" type="number" step="any" value="${mv?mv.amount:''}" required></label>
+  <label>بيان<input name="note" value="${mv?esc(mv.note):''}"></label>
   <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ</button><button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
   dlg.showModal();
 }
-function saveMove(ev){ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
-  state.movements.push({id:Date.now(),date:d.date,empId:+d.empId,type:d.type,amount:parseFloat(d.amount)||0,note:d.note||''});
+function saveMove(ev,id){ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  const data={date:d.date,empId:+d.empId,type:d.type,amount:parseFloat(d.amount)||0,note:d.note||''};
+  if(id)Object.assign(state.movements.find(m=>m.id===id),data);
+  else state.movements.push({id:Date.now(),...data});
   $('#dlg').close();save();pgMovements();}
 function delMove(id){if(confirm('حذف الحركة؟')){state.movements=state.movements.filter(m=>m.id!==id);save();pgMovements()}}
 
@@ -101,9 +136,9 @@ function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];const t=monthTotals(rows);
   const list=state.employees.filter(e=>(e.dept||e.job||e.salary||e.rate1)&&(!search||e.name.includes(search)));
   $('#main').innerHTML=`
-  <div class="toolbar"><select onchange="curMonth=this.value;pgPayroll()">${MONTHS.map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
+  <div class="toolbar"><select onchange="curMonth=this.value;pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
   <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;pgPayroll();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
-  <button class="ghost" onclick="window.print()">🖨 طباعة</button>
+  <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}
   <span>الخانات البيضاء قابلة للإدخال: عدد القطع، الموديل، يخصم، خصم التأمين، ملاحظات — والباقي يتحسب تلقائياً من الحركات اليومية</span></div>
   <div class="tblwrap"><table><thead><tr><th>الاسم</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>ملاحظات</th></tr></thead>
   <tbody>${list.map(e=>{const r=rows[e.id];return `<tr><td class="name">${esc(e.name)}</td>${COLS.map(([k])=>EDITABLE[k]
@@ -124,15 +159,15 @@ function pgStatement(){
   const all=computeAll(state);
   $('#main').innerHTML=`
   <div class="toolbar"><select onchange="stmtEmp=+this.value;pgStatement()">${realEmps().map(e=>`<option value="${e.id}" ${stmtEmp===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
-  <button class="ghost" onclick="window.print()">🖨 طباعة</button></div>
+  <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}</div>
   <div class="tblwrap"><table><thead><tr><th>الشهر</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
-  <tbody>${MONTHS.map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+  <tbody>${months().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
 }
 
 /* ---------- تصدير إكسيل ---------- */
 function pgExport(){
   $('#main').innerHTML=`<div class="panel"><h2>📥 تنزيل شيت إكسيل طبق الأصل من ملفك</h2>
-  <p>ينزّل نفس ملفك بنفس الصفحات والتنسيق والمعادلات: الرئيسية، بيانات الموظفين، الحركات اليومية، الشهور من ديسمبر 2026 إلى ديسمبر 2027، وكشف حساب — محدّثاً ببيانات البرنامج الحالية، ومع إصلاح الأخطاء الصامتة التي كانت تمنع الحركات اليومية من الوصول للشهور.</p>
+  <p>ينزّل نفس ملفك بنفس الصفحات والتنسيق والمعادلات: الرئيسية، بيانات الموظفين، الحركات اليومية، الشهور اللي حددتها (${months()[0].label} إلى ${months()[months().length-1].label}، وملف الإكسيل بياخد لحد 13 شهر)، وكشف حساب — محدّثاً ببيانات البرنامج الحالية، ومع إصلاح الأخطاء الصامتة التي كانت تمنع الحركات اليومية من الوصول للشهور.</p>
   <button class="act" onclick="doExport()">تنزيل شيت الإكسيل</button>
   <div id="expMsg" style="margin-top:12px"></div></div>
   <div class="panel"><h2>نسخة احتياطية من بيانات البرنامج</h2>
@@ -147,7 +182,7 @@ async function doExport(){
   }catch(e){msg.innerHTML=`<div class="err">حدث خطأ: ${esc(e.message)}</div>`}
 }
 function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='نسخة-احتياطية-الرواتب.json';a.click()}
-function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{state=JSON.parse(t);save();render()})}
+function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{state=normalizeState(JSON.parse(t));curMonth=state.months[0];save();render()})}
 
 /* ---------- مراجعة الشيت ---------- */
 function pgAudit(){
