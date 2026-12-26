@@ -74,46 +74,94 @@ function empHistory(id){
 function empNameCell(e){return `<td class="name" style="cursor:pointer" title="اضغط لعرض تعديلات الموظف" onclick="empHistory(${e.id})">${esc(e.name)}</td>`}
 
 /* ---------- الرئيسية ---------- */
-function homeMonthStats(all){
+/* جدول لكل سنة بشهورها الـ12 بس، وكل سنة شهورها برواتبهم.
+   الشهر اللي لسه ما بدأش أو قبل بداية الشغل يظهر «—» لحد ما يبدأ ويتحسب. */
+function homeYearStats(all){
   const real=realEmps();
-  return months().map(m=>{
-    const rows=all[m.key]||{};
-    const travelers=real.filter(e=>rows[e.id]?.traveling).length;
-    const subset={};for(const e of real)subset[e.id]=rows[e.id];
-    const t=monthTotals(subset);
-    return {key:m.key,label:m.label,present:real.length-travelers,travelers,total:real.length,salaries:(t.bank||0)+(t.cash||0),bank:t.bank||0,cash:t.cash||0,remaining:t.remaining||0};
-  });
+  const auto=months();
+  const autoKeys=new Set(auto.map(m=>m.key));
+  const firstYear=Number(auto[0].key.slice(0,4));
+  const lastYear=Number(auto[auto.length-1].key.slice(0,4));
+  const years=[];
+  for(let y=lastYear;y>=firstYear;y--){
+    const stats=[];
+    for(let m=1;m<=12;m++){
+      const key=`${y}-${String(m).padStart(2,'0')}`;
+      const label=makeMonth(key).label;
+      const monthName=label.replace(/ \d{4}$/,'');
+      if(!autoKeys.has(key)){
+        stats.push({key,label,monthName,active:false,present:null,travelers:null,total:null,salaries:null,bank:null,cash:null,remaining:null});
+        continue;
+      }
+      const rows=all[key]||{};
+      const travelers=real.filter(e=>rows[e.id]?.traveling).length;
+      const subset={};for(const e of real)subset[e.id]=rows[e.id];
+      const t=monthTotals(subset);
+      stats.push({key,label,monthName,active:true,present:real.length-travelers,travelers,total:real.length,
+        salaries:(t.bank||0)+(t.cash||0),bank:t.bank||0,cash:t.cash||0,remaining:t.remaining||0});
+    }
+    years.push({year:y,stats});
+  }
+  return years;
+}
+function homeNames(key,kind){
+  const rows=computeAll(state)[key]||{};
+  const list=realEmps().filter(e=>kind==='travelers'?rows[e.id]?.traveling:!rows[e.id]?.traveling);
+  const title=kind==='travelers'?'✈️ المسافرون':'المداومون';
+  const dlg=$('#dlg');
+  dlg.innerHTML=`<h2 style="margin:0 0 6px">${title} — ${makeMonth(key).label}</h2>
+  <div style="color:#5a7268;margin-bottom:10px">${list.length} موظف</div>
+  <div style="max-height:55vh;overflow:auto;border:1px solid #d9e6df;border-radius:10px;padding:6px 12px">
+  ${list.map(e=>`<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #e6efe9;padding:8px 2px"><b>${esc(e.name)}</b><span style="color:#5a7268">${esc((e.dept||'').trim())}</span></div>`).join('')||'<div style="padding:10px 2px">لا يوجد موظفون</div>'}
+  </div>
+  <div style="display:flex;gap:8px;margin-top:14px"><button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إغلاق</button></div>`;
+  dlg.showModal();
+}
+function homeCountBtn(x,kind){
+  if(!x.active)return '—';
+  const n=kind==='travelers'?x.travelers:x.present;
+  const label=kind==='travelers'?'المسافرين':'المداومين';
+  return `<button type="button" title="اضغط لعرض أسماء ${label} في ${x.label}" onclick="homeNames('${x.key}','${kind}')" style="background:none;border:0;color:#0b6b4f;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:2px 6px">${kind==='travelers'&&n?'✈️ ':''}${n}</button>`;
 }
 function homeChart(stats){
-  const max=Math.max(1,...stats.map(x=>Math.abs(x.salaries)));
-  const w=Math.max(320,stats.length*92),h=250,base=205,top=34;
-  const bw=Math.min(56,(w-40)/Math.max(1,stats.length)*0.58),step=(w-40)/Math.max(1,stats.length);
+  const vals=stats.filter(x=>x.active).map(x=>Math.abs(x.salaries));
+  const max=Math.max(1,...vals);
+  const w=1104,h=250,base=205,top=34;
+  const bw=48,step=(w-40)/12;
   const bars=stats.map((x,i)=>{
-    const bh=Math.max(2,Math.abs(x.salaries)/max*(base-top));
-    const cx=20+step*i+step/2, y=x.salaries>=0?base-bh:base;
-    return `<g><rect x="${cx-bw/2}" y="${y}" width="${bw}" height="${bh}" rx="7" fill="${x.key===curMonth?'#b8860b':'#0b6b4f'}"><title>${x.label}: ${fmt(x.salaries)} د.ك</title></rect>
-    <text x="${cx}" y="${Math.max(16,y-7)}" text-anchor="middle" font-size="12" font-weight="700" fill="#17352b">${fmt(x.salaries)}</text>
-    <text x="${cx}" y="${base+20}" text-anchor="middle" font-size="12" fill="#46635a">${x.label}</text></g>`;
+    const bh=x.active?Math.max(2,Math.abs(x.salaries)/max*(base-top)):2;
+    const cx=20+step*i+step/2, y=x.active&&x.salaries<0?base:base-bh;
+    return `<g><rect x="${cx-bw/2}" y="${y}" width="${bw}" height="${bh}" rx="7" fill="${!x.active?'#cfd8d2':x.key===curMonth?'#b8860b':'#0b6b4f'}"><title>${x.label}: ${x.active?fmt(x.salaries)+' د.ك':'لسه ما بدأش'}</title></rect>
+    <text x="${cx}" y="${Math.max(16,y-7)}" text-anchor="middle" font-size="12" font-weight="700" fill="#17352b">${x.active?fmt(x.salaries):'—'}</text>
+    <text x="${cx}" y="${base+20}" text-anchor="middle" font-size="12" fill="#46635a">${x.monthName}</text></g>`;
   }).join('');
-  return `<div style="overflow-x:auto;padding:4px 0"><svg role="img" aria-label="رسم بياني لإجمالي رواتب الشهور" viewBox="0 0 ${w} ${h}" style="display:block;width:100%;min-width:${Math.min(w,720)}px;height:auto">
+  return `<div style="overflow-x:auto;padding:4px 0"><svg role="img" aria-label="رسم بياني لإجمالي رواتب شهور السنة" viewBox="0 0 ${w} ${h}" style="display:block;width:100%;min-width:720px;height:auto">
   <line x1="14" y1="${base}" x2="${w-8}" y2="${base}" stroke="#9db8ab" stroke-width="2"/>${bars}</svg></div>`;
 }
 function pgHome(){
   const all=computeAll(state);
-  const stats=homeMonthStats(all);
-  const cur=stats.find(x=>x.key===curMonth)||stats[stats.length-1];
-  const rows=stats.map(x=>`<tr${x.key===curMonth?' style="background:#fff8e6"':''}><td class="name">${x.label}</td><td><b>${x.present}</b></td><td>${x.travelers?'✈️ ':''}<b>${x.travelers}</b></td><td>${x.total}</td><td><b>${fmt(x.salaries)}</b></td><td>${fmt(x.bank)}</td><td>${fmt(x.cash)}</td><td>${fmt(x.remaining)}</td></tr>`).join('');
+  const years=homeYearStats(all);
+  const flat=years.flatMap(y=>y.stats);
+  const cur=flat.find(x=>x.key===curMonth)||flat.filter(x=>x.active).pop();
+  const yearPanels=years.map(({year,stats})=>{
+    const active=stats.filter(x=>x.active);
+    const sum=k=>active.reduce((a,x)=>a+(x[k]||0),0);
+    const rows=stats.map(x=>`<tr${x.key===curMonth?' style="background:#fff8e6"':''}><td class="name">${x.label}</td><td>${homeCountBtn(x,'present')}</td><td>${homeCountBtn(x,'travelers')}</td><td>${x.active?x.total:'—'}</td><td>${x.active?`<b>${fmt(x.salaries)}</b>`:'—'}</td><td>${x.active?fmt(x.bank):'—'}</td><td>${x.active?fmt(x.cash):'—'}</td><td>${x.active?fmt(x.remaining):'—'}</td></tr>`).join('');
+    return `<div class="panel"><h2>📊 رواتب سنة ${year}</h2>${homeChart(stats)}
+    <div class="tblwrap" style="max-height:none"><table>
+    <thead><tr><th>الشهر</th><th>المداومون</th><th>المسافرون</th><th>إجمالي الموظفين</th><th>إجمالي رواتب الشهر</th><th>بنك</th><th>باقي ما له</th><th>متبقي عليهم</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td class="name">إجمالي سنة ${year}</td><td></td><td></td><td></td><td>${fmt(sum('salaries'))}</td><td>${fmt(sum('bank'))}</td><td>${fmt(sum('cash'))}</td><td>${fmt(sum('remaining'))}</td></tr></tfoot>
+    </table></div></div>`;
+  }).join('');
   $('#main').innerHTML=`
   <div class="cards">
-    <div class="card"><div class="t">الموظفون المداومون — ${cur.label}</div><div class="v green">${cur.present}</div></div>
-    <div class="card"><div class="t">الموظفون المسافرون — ${cur.label}</div><div class="v gold">✈️ ${cur.travelers}</div></div>
+    <div class="card" style="cursor:pointer" title="اضغط لعرض أسماء المداومين" onclick="homeNames('${cur.key}','present')"><div class="t">الموظفون المداومون — ${cur.label}</div><div class="v green">${cur.present}</div></div>
+    <div class="card" style="cursor:pointer" title="اضغط لعرض أسماء المسافرين" onclick="homeNames('${cur.key}','travelers')"><div class="t">الموظفون المسافرون — ${cur.label}</div><div class="v gold">✈️ ${cur.travelers}</div></div>
     <div class="card"><div class="t">إجمالي رواتب ${cur.label} (بنك + باقي ما له)</div><div class="v green">${fmt(cur.salaries)} د.ك</div></div>
     <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${cur.remaining?'red':''}">${fmt(cur.remaining)} د.ك</div></div>
   </div>
-  <div class="panel"><h2>📊 رواتب الشهور</h2>${homeChart(stats)}</div>
-  <div class="panel"><h2>ملخص الشهور</h2><div class="tblwrap" style="max-height:none"><table>
-  <thead><tr><th>الشهر</th><th>المداومون</th><th>المسافرون</th><th>إجمالي الموظفين</th><th>إجمالي رواتب الشهر</th><th>بنك</th><th>باقي ما له</th><th>متبقي عليهم</th></tr></thead>
-  <tbody>${rows}</tbody></table></div></div>`;
+  ${yearPanels}`;
 }
 
 /* ---------- الموظفون ---------- */
@@ -277,13 +325,13 @@ function visiblePayEmps(rows){return state.employees.filter(e=>{const r=rows[e.i
   &&(!search||e.name.includes(search)||String(r.kashf||'').includes(search))
   &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))
   &&passColFilters('payroll',e,rows)})}
-function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}<td><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'checked':''} onchange="setTraveling(${e.id},this.checked)"> ${r.traveling?'✈️ مسافر':'مداوم'}</label></td>${COLS.map(([k])=>GUARDED[k]
+function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
     ?(ed?`<td><input type="number" step="any" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
         :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
     :EDITABLE[k]
     ?`<td><input type="number" step="any" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
     :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
-    <td><input placeholder="رقم الكشف" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap">${ed
+    <td><input placeholder="رقم الكشف" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap;margin-inline-end:6px"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'checked':''} ${ed?`data-pay-traveling="${e.id}"`:`onchange="setTraveling(${e.id},this.checked)"`}> ${r.traveling?'✈️ مسافر':'مداوم'}</label>${ed
     ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
     :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td></tr>`}).join('')}
 function startPayEdit(id){editingPayEmp=id;updatePayRows();const i=document.querySelector(`input[data-pay-emp="${id}"]`);if(i){i.focus();i.select()}}
@@ -297,6 +345,10 @@ function savePayEdit(empId){
   for(const inp of inputs){const k=inp.dataset.payKey;const v=parseFloat(inp.value)||0;
     if(String(oldRow[k]??'')!==String(v)){state.monthly[curMonth][empId][k]=v;changed++;
       logEdit(empId,`تعديل ${MONTHLY_LABELS[k]||k} في ${makeMonth(curMonth).label}: من ${fmt(oldRow[k])} إلى ${fmt(v)}`);}}
+  const travelBox=document.querySelector(`input[data-pay-traveling="${empId}"]`);
+  if(travelBox&&!!oldRow.traveling!==travelBox.checked){
+    state.monthly[curMonth][empId].traveling=travelBox.checked;changed++;
+    logEdit(empId,travelBox.checked?`تعليم الموظف مسافراً من ${makeMonth(curMonth).label}`:`إلغاء علامة المسافر من ${makeMonth(curMonth).label}`);}
   editingPayEmp=null;
   if(changed)save();else toast('ما فيش تغيير يتحفظ');
   pgPayroll();
@@ -323,7 +375,7 @@ function payTotalsRow(rows){
   const subset={};for(const e of visiblePayEmps(rows))subset[e.id]=rows[e.id];
   const t=monthTotals(subset);
   const travelers=visiblePayEmps(rows).filter(e=>rows[e.id].traveling).length;
-  return `<tr><td class="name">الإجمالي</td><td>✈️ ${travelers} مسافر</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td><td></td></tr>`;
+  return `<tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td><td>✈️ ${travelers} مسافر</td></tr>`;
 }
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
@@ -354,7 +406,7 @@ function pgPayroll(){
   <select onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${clearAllBtn('payroll')}</div>
   <div id="kashfSummary">${kashfSummary(rows)}</div>
-  <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${fbtn('payroll','traveling','مسافر')}${COLS.map(c=>fbtn('payroll',c[0],c[1])).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل</th></tr></thead>
+  <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${COLS.map(c=>fbtn('payroll',c[0],c[1])).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل <button type="button" class="fbtn${colFilters.payroll.traveling?' on':''}" title="فلتر مداوم / مسافر" onclick="openColFilter('payroll','traveling','مداوم / مسافر')">▼</button></th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
   <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>
   <div id="printSheet" class="printsheet">${printSheet(rows)}</div>`;
