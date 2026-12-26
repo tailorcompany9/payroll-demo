@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const fmt=v=>{v=Math.round((+v||0)*1000)/1000;return v.toLocaleString('en-US',{maximumFractionDigits:3})};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let state=JSON.parse(localStorage.getItem('payroll-demo-v1')||'null');
-let page='home', curMonth=null, search='', deptFilter='', stmtEmp=null, editingPayEmp=null;
+let page='home', curMonth=null, search='', deptFilter='', stmtEmp=null, editingPayEmp=null, kashfFilter='';
 function save(){localStorage.setItem('payroll-demo-v1',JSON.stringify(state));toast('تم الحفظ ✓')}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2200)}
 async function init(){
@@ -18,7 +18,7 @@ months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2
 }
 const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
 function renderNav(){$('#nav').innerHTML=PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}
-function go(p){page=p;search='';editingPayEmp=null;renderNav();render();window.scrollTo(0,0)}
+function go(p){page=p;search='';editingPayEmp=null;kashfFilter='';renderNav();render();window.scrollTo(0,0)}
 function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)}
 function render(){({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
 
@@ -184,9 +184,12 @@ const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
 /* الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك: عرض فقط،
    وما تتعدلش غير بعد دوس «تعديل»، وما تتطبقش غير بعد دوس «حفظ» */
 const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
-function payRows(rows){return state.employees.filter(e=>(e.dept||e.job||e.salary||e.rate1)&&(!search||e.name.includes(search))).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}<td class="actcell" style="white-space:nowrap">${ed
+function visiblePayEmps(rows){return state.employees.filter(e=>{const r=rows[e.id];return (e.dept||e.job||e.salary||e.rate1)
+  &&(!search||e.name.includes(search)||String(r.kashf||'').includes(search))
+  &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))})}
+function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}<td class="actcell" style="white-space:nowrap">${ed
     ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
-    :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td>${COLS.map(([k])=>GUARDED[k]
+    :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td><td><input placeholder="رقم الكشف" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td>${COLS.map(([k])=>GUARDED[k]
     ?(ed?`<td><input type="number" step="any" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
         :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
     :EDITABLE[k]
@@ -208,30 +211,56 @@ function savePayEdit(empId){
   if(changed)save();else toast('ما فيش تغيير يتحفظ');
   pgPayroll();
 }
-/* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
-function updatePayRows(){const b=$('#payRows');if(b)b.innerHTML=payRows(computeAll(state)[curMonth])}
-function pgPayroll(){
-  const all=computeAll(state);const rows=all[curMonth];const t=monthTotals(rows);
-  $('#main').innerHTML=`
-  <div class="toolbar"><select onchange="curMonth=this.value;editingPayEmp=null;pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
-  <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
-  <button class="ghost" onclick="window.print()">🖨 طباعة</button>
-  <span>الشهر الحالي بيظهر ويتحسب أوتوماتيك أول ما يبدأ. الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك للعرض بس، ودوس «تعديل» جنب الموظف عشان تعدّلهم وبعدين «حفظ» عشان يتطبقوا، ويسري التعديل من الشهر ده واللي بعده بس وما يغيّرش اللي قبله. الخانات البيضاء التانية قابلة للتعديل على طول: عدد القطع، الموديل، يخصم، خصم التأمين، ملاحظات. اضغط اسم الموظف لعرض تعديلاته</span></div>
-  <div class="tblwrap"><table><thead><tr><th>الاسم</th><th>تعديل</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>ملاحظات</th></tr></thead>
-  <tbody id="payRows">${payRows(rows)}</tbody>
-  <tfoot><tr><td class="name">الإجمالي</td><td></td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
+/* مجاميع كل كشف: كاش وبنك الموظفين اللي عليه ومجموعهم */
+function kashfSummary(rows){
+  const groups={};
+  for(const e of state.employees){if(!(e.dept||e.job||e.salary||e.rate1))continue;const r=rows[e.id];
+    const key=r.kashf?String(r.kashf):'__none';
+    groups[key]=groups[key]||{count:0,cash:0,bank:0};
+    groups[key].count++;groups[key].cash+=r.cash||0;groups[key].bank+=r.bank||0;}
+  const keys=Object.keys(groups).sort((a,b)=>a==='__none'?1:b==='__none'?-1:(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b)));
+  if(!keys.length)return '';
+  return `<div class="panel" style="padding:10px 14px"><h2 style="font-size:17px;margin:0 0 8px">🧾 مجاميع الكشوف — ${curMonthObj().label}</h2>
+  <div class="tblwrap" style="box-shadow:none;max-height:none"><table><thead><tr><th>رقم الكشف</th><th>عدد الموظفين</th><th>كاش</th><th>بنك</th><th>المجموع (كاش + بنك)</th></tr></thead>
+  <tbody>${keys.map(k=>{const g=groups[k];return `<tr><td class="name">${k==='__none'?'بدون كشف':esc(k)}</td><td>${g.count}</td><td>${fmt(g.cash)}</td><td>${fmt(g.bank)}</td><td><b>${fmt(g.cash+g.bank)}</b></td></tr>`}).join('')}</tbody></table></div></div>`;
 }
-const MONTHLY_LABELS={salary:'الراتب الأساسي',rate1:'العمولة',rate2:'عمولة الموديل',insurance:'التأمين',bank:'البنك',pieces:'عدد القطع',model:'الموديل',deduct:'يخصم',insDed:'خصم التأمين',notes:'ملاحظات'};
+function kashfOptions(rows){
+  const vals=[...new Set(state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1).map(e=>String(rows[e.id].kashf||'')).filter(Boolean))]
+    .sort((a,b)=>(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b)));
+  return `<option value="">كل الكشوف</option>${vals.map(v=>`<option value="${esc(v)}" ${kashfFilter===v?'selected':''}>كشف ${esc(v)}</option>`).join('')}<option value="__none" ${kashfFilter==='__none'?'selected':''}>بدون كشف</option>`;
+}
+function payTotalsRow(rows){
+  const subset={};for(const e of visiblePayEmps(rows))subset[e.id]=rows[e.id];
+  const t=monthTotals(subset);
+  return `<tr><td class="name">الإجمالي</td><td></td><td></td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td></tr>`;
+}
+/* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
+function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
+  const f=$('#payTotals');if(f)f.innerHTML=payTotalsRow(rows);
+  const sm=$('#kashfSummary');if(sm)sm.innerHTML=kashfSummary(rows);}
+function pgPayroll(){
+  const all=computeAll(state);const rows=all[curMonth];
+  $('#main').innerHTML=`
+  <div class="toolbar"><select onchange="curMonth=this.value;editingPayEmp=null;kashfFilter='';pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
+  <input placeholder="ابحث بالاسم أو رقم الكشف…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
+  <select onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
+  <button class="ghost" onclick="window.print()">🖨 طباعة</button></div>
+  <div id="kashfSummary">${kashfSummary(rows)}</div>
+  <div class="tblwrap"><table><thead><tr><th>الاسم</th><th>تعديل</th><th>رقم الكشف</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>ملاحظات</th></tr></thead>
+  <tbody id="payRows">${payRows(rows)}</tbody>
+  <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>`;
+}
+const MONTHLY_LABELS={salary:'الراتب الأساسي',rate1:'العمولة',rate2:'عمولة الموديل',insurance:'التأمين',bank:'البنك',pieces:'عدد القطع',model:'الموديل',deduct:'يخصم',insDed:'خصم التأمين',notes:'ملاحظات',kashf:'رقم الكشف'};
 function setMonthly(empId,key,val){
   const oldRow=(computeAll(state)[curMonth]||{})[empId]||{};
   const oldVal=oldRow[key];
   state.monthly[curMonth]=state.monthly[curMonth]||{};
   state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
-  if(val===''&&key!=='notes') delete state.monthly[curMonth][empId][key];
-  else state.monthly[curMonth][empId][key]=key==='notes'?val:(parseFloat(val)||0);
+  if(val===''&&key!=='notes'&&key!=='kashf') delete state.monthly[curMonth][empId][key];
+  else state.monthly[curMonth][empId][key]=(key==='notes'||key==='kashf')?String(val).trim():(parseFloat(val)||0);
   const newVal=(computeAll(state)[curMonth]||{})[empId]?.[key];
   if(String(oldVal??'')!==String(newVal??''))
-    logEdit(empId,`تعديل ${MONTHLY_LABELS[key]||key} في ${curMonthObj().label}: من ${key==='notes'?`«${oldVal||''}»`:fmt(oldVal)} إلى ${key==='notes'?`«${newVal||''}»`:fmt(newVal)}`);
+    logEdit(empId,`تعديل ${MONTHLY_LABELS[key]||key} في ${makeMonth(curMonth).label}: من ${(key==='notes'||key==='kashf')?`«${oldVal||''}»`:fmt(oldVal)} إلى ${(key==='notes'||key==='kashf')?`«${newVal||''}»`:fmt(newVal)}`);
   save();pgPayroll();
 }
 
@@ -241,8 +270,8 @@ function pgStatement(){
   $('#main').innerHTML=`
   <div class="toolbar"><select onchange="stmtEmp=+this.value;pgStatement()">${realEmps().map(e=>`<option value="${e.id}" ${stmtEmp===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}</div>
-  <div class="tblwrap"><table><thead><tr><th>الشهر</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
-  <tbody>${stmtMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+  <div class="tblwrap"><table><thead><tr><th>الشهر</th><th>رقم الكشف</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
+  <tbody>${stmtMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td><td>${esc(r.kashf||'—')}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
 }
 
 /* ---------- تصدير إكسيل ---------- */
