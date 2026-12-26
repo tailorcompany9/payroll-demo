@@ -20,7 +20,7 @@ const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفو�
 function renderNav(){$('#nav').innerHTML=PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}
 function go(p){page=p;search='';editingPayEmp=null;kashfFilter='';renderNav();render();window.scrollTo(0,0)}
 function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)}
-function render(){({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
+function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
 
 
 /* ---------- الشهور: الرواتب أوتوماتيك، والتحديد لكشف الحساب بس ---------- */
@@ -82,11 +82,11 @@ function pgHome(){
   <div class="cards">
     <div class="card"><div class="t">الموظفون الفعليون</div><div class="v">${realEmps().length}</div></div>
     <div class="card"><div class="t">الحركات اليومية المسجلة</div><div class="v">${state.movements.length}</div></div>
-    <div class="card"><div class="t">رواتب ${curMonthObj().label} (بنك + كاش)</div><div class="v green">${fmt(t0.bank+t0.cash)} د.ك</div></div>
+    <div class="card"><div class="t">رواتب ${curMonthObj().label} (بنك + باقي ما له)</div><div class="v green">${fmt(t0.bank+t0.cash)} د.ك</div></div>
     <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${t0.remaining?'red':''}">${fmt(t0.remaining)} د.ك</div></div>
   </div>
   <div class="panel"><h2>ملخص الشهور</h2><div class="toolbar"><span>الشهور بتتولد وتتحسب أوتوماتيك أول ما الشهر يبدأ — من ${months()[0].label} إلى ${months()[months().length-1].label}</span></div><div class="tblwrap" style="max-height:none"><table>
-  <thead><tr><th>الشهر</th><th>الرواتب (بنك+كاش)</th><th>بنك</th><th>كاش</th><th>سلف الشهر</th><th>إجمالي ما لهم</th><th>متبقي عليهم</th></tr></thead>
+  <thead><tr><th>الشهر</th><th>الرواتب (بنك + باقي ما له)</th><th>بنك</th><th>باقي ما له</th><th>سلف الشهر</th><th>إجمالي ما لهم</th><th>متبقي عليهم</th></tr></thead>
   <tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -231,7 +231,7 @@ function saveMove(ev,id){ev.preventDefault();const d=Object.fromEntries(new Form
 function delMove(id){const m=state.movements.find(m=>m.id===id);if(m&&confirm('حذف الحركة؟')){logEdit(m.empId,`حذف حركة ${m.type} بمبلغ ${fmt(m.amount)} بتاريخ ${m.date}`);state.movements=state.movements.filter(m=>m.id!==id);save();pgMovements()}}
 
 /* ---------- الرواتب الشهرية ---------- */
-const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['cash','المطلوب كاش'],['remaining','متبقي عليه']];
+const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['cash','باقي ما له'],['remaining','متبقي عليه']];
 const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
 /* الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك: عرض فقط،
    وما تتعدلش غير بعد دوس «تعديل»، وما تتطبقش غير بعد دوس «حفظ» */
@@ -264,7 +264,7 @@ function savePayEdit(empId){
   if(changed)save();else toast('ما فيش تغيير يتحفظ');
   pgPayroll();
 }
-/* مجاميع كل كشف: كاش وبنك الموظفين اللي عليه ومجموعهم */
+/* مجاميع كل كشف: باقي ما له وبنك الموظفين اللي عليه ومجموعهم */
 function kashfSummary(rows){
   const groups={};
   for(const e of state.employees){if(!(e.dept||e.job||e.salary||e.rate1))continue;const r=rows[e.id];
@@ -274,7 +274,7 @@ function kashfSummary(rows){
   const keys=Object.keys(groups).sort((a,b)=>a==='__none'?1:b==='__none'?-1:(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b)));
   if(!keys.length)return '';
   return `<div class="panel" style="padding:10px 14px"><h2 style="font-size:17px;margin:0 0 8px">🧾 مجاميع الكشوف — ${curMonthObj().label}</h2>
-  <div class="tblwrap" style="box-shadow:none;max-height:none"><table><thead><tr><th>رقم الكشف</th><th>عدد الموظفين</th><th>كاش</th><th>بنك</th><th>المجموع (كاش + بنك)</th></tr></thead>
+  <div class="tblwrap" style="box-shadow:none;max-height:none"><table><thead><tr><th>رقم الكشف</th><th>عدد الموظفين</th><th>باقي ما له</th><th>بنك</th><th>المجموع (باقي ما له + بنك)</th></tr></thead>
   <tbody>${keys.map(k=>{const g=groups[k];return `<tr><td class="name">${k==='__none'?'بدون كشف':esc(k)}</td><td>${g.count}</td><td>${fmt(g.cash)}</td><td>${fmt(g.bank)}</td><td><b>${fmt(g.cash+g.bank)}</b></td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function kashfOptions(rows){
@@ -290,7 +290,19 @@ function payTotalsRow(rows){
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
   const f=$('#payTotals');if(f)f.innerHTML=payTotalsRow(rows);
-  const sm=$('#kashfSummary');if(sm)sm.innerHTML=kashfSummary(rows);}
+  const sm=$('#kashfSummary');if(sm)sm.innerHTML=kashfSummary(rows);
+  const ps=$('#printSheet');if(ps)ps.innerHTML=printSheet(rows);}
+/* شيت الطباعة: الفلتر الحالي بس، وخانات محددة، والمجاميع تحت */
+function printSheet(rows){
+  const emps=visiblePayEmps(rows);
+  const subset={};for(const e of emps)subset[e.id]=rows[e.id];
+  const t=monthTotals(subset);
+  const scope=kashfFilter==='__none'?' — بدون كشف':kashfFilter?` — كشف ${esc(kashfFilter)}`:'';
+  return `<h2>شيت الرواتب — ${curMonthObj().label}${scope}</h2>
+  <table class="printtable"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th>باقي ما له</th><th>ملاحظات</th></tr></thead>
+  <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td class="${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="7">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
+  <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td>${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
+}
 function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];
   $('#main').innerHTML=`
@@ -301,7 +313,8 @@ function pgPayroll(){
   <div id="kashfSummary">${kashfSummary(rows)}</div>
   <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${COLS.map(c=>fbtn('payroll',c[0],c[1])).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل</th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
-  <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>`;
+  <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>
+  <div id="printSheet" class="printsheet">${printSheet(rows)}</div>`;
 }
 const MONTHLY_LABELS={salary:'الراتب الأساسي',rate1:'العمولة',rate2:'عمولة الموديل',insurance:'التأمين',bank:'البنك',pieces:'عدد القطع',model:'الموديل',deduct:'يخصم',insDed:'خصم التأمين',notes:'ملاحظات',kashf:'رقم الكشف'};
 function setMonthly(empId,key,val){

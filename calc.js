@@ -96,7 +96,7 @@ function computeAll(state) {
       const insDed = insDoneThisYear ? 0 : n(man.insDed);   // خصم التامين الفعلي
       const insurance = insDoneThisYear ? 0 : insDed > 0 ? Math.max(insBase - insDed, 0) : insBase;
       const insDeductedYear = insDoneThisYear || insDed > 0;
-      const cash = totalDue - deduct - insDed - bank;   // المطلوب كاش
+      const cash = totalDue - deduct - insDed - bank;   // باقي ما له
       const remaining = totalOwed - deduct;             // متبقي عليه
       rows[emp.id] = {
         empId: emp.id, name: emp.name, salary, rate1, rate2, pieces, model,
