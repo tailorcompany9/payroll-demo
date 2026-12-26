@@ -111,7 +111,7 @@ function pgMovements(){
   <span>الأوفر تايم والمكافئات والإضافات تزيد الراتب، والغياب بالأيام، والإقامة والسلفة والخصومات تدخل في «ما عليه»</span></div>
   <div class="tblwrap"><table><thead><tr><th>التاريخ</th><th>اسم الموظف</th><th>الحركة</th><th>المبلغ / الأيام</th><th>بيان</th><th></th></tr></thead>
   <tbody>${list.map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td>${esc(m.note)}</td>
-  <td style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="6">لا توجد حركات مسجلة بعد</td></tr>'}</tbody></table></div>`;
+  <td class="actcell" style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="6">لا توجد حركات مسجلة بعد</td></tr>'}</tbody></table></div>`;
 }
 function moveForm(id){
   const dlg=$('#dlg');const today=new Date().toISOString().slice(0,10);
