@@ -16,11 +16,11 @@ async function init(){
 months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],monthly:{'2026-12':{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15}},'2027-01':{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
   normalizeState(state);curMonth=state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;renderNav();render();
 }
-const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
+const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
 function renderNav(){$('#nav').innerHTML=PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}
 function go(p){page=p;search='';editingPayEmp=null;kashfFilter='';renderNav();render();window.scrollTo(0,0)}
 function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)}
-function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
+function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
 
 
 /* ---------- الشهور: الرواتب أوتوماتيك، والتحديد لكشف الحساب بس ---------- */
@@ -86,7 +86,7 @@ function pgHome(){
     <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${t0.remaining?'red':''}">${fmt(t0.remaining)} د.ك</div></div>
   </div>
   <div class="panel"><h2>ملخص الشهور</h2><div class="toolbar"><span>الشهور بتتولد وتتحسب أوتوماتيك أول ما الشهر يبدأ — من ${months()[0].label} إلى ${months()[months().length-1].label}</span></div><div class="tblwrap" style="max-height:none"><table>
-  <thead><tr><th>الشهر</th><th>الرواتب (بنك + باقي ما له)</th><th>بنك</th><th>باقي ما له</th><th>سلف الشهر</th><th>إجمالي ما لهم</th><th>متبقي عليهم</th></tr></thead>
+  <thead><tr><th>الشهر</th><th>الرواتب (بنك + باقي ما له)</th><th>بنك</th><th class="pcash">باقي ما له</th><th>سلف الشهر</th><th>إجمالي ما لهم</th><th>متبقي عليهم</th></tr></thead>
   <tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -145,20 +145,24 @@ function delEmp(id){
 
 /* ---------- الحركات اليومية ---------- */
 /* ---------- فلترة الخانات زي الإكسيل: فلتر على كل عمود ---------- */
-let colFilters={payroll:{},movements:{}};
+let colFilters={payroll:{},movements:{},loans:{}};
 function colVal(scope,key,item,rows){
   if(scope==='payroll'){const r=rows[item.id];
     if(key==='name')return item.name||'(فارغ)';
     if(key==='kashf')return r.kashf?String(r.kashf):'(فارغ)';
     if(key==='notes')return r.notes?String(r.notes):'(فارغ)';
     return fmt(r[key]);}
+  if(scope==='loans'){if(key==='name')return item.name||'(فارغ)';
+    if(key==='dept')return item.dept||'(فارغ)';
+    if(key==='lastLoan')return item.lastLoan||'(فارغ)';
+    return fmt(item[key]);}
   if(key==='date')return item.date||'(فارغ)';
   if(key==='emp')return state.employees.find(e=>e.id===item.empId)?.name||'(فارغ)';
   if(key==='type')return item.type||'(فارغ)';
   if(key==='amount')return fmt(item.amount);
   if(key==='note')return item.note?String(item.note):'(فارغ)';
   return '';}
-function colItems(scope){return scope==='payroll'
+function colItems(scope){return scope==='loans'?loanRowsData():scope==='payroll'
   ?state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)
   :state.movements;}
 function passColFilters(scope,item,rows){
@@ -227,8 +231,8 @@ function saveMove(ev,id){ev.preventDefault();const d=Object.fromEntries(new Form
     state.movements.push({id:Date.now(),...data});
     logEdit(data.empId,`إضافة حركة ${data.type} بمبلغ ${fmt(data.amount)} بتاريخ ${data.date}`);
   }
-  $('#dlg').close();save();pgMovements();}
-function delMove(id){const m=state.movements.find(m=>m.id===id);if(m&&confirm('حذف الحركة؟')){logEdit(m.empId,`حذف حركة ${m.type} بمبلغ ${fmt(m.amount)} بتاريخ ${m.date}`);state.movements=state.movements.filter(m=>m.id!==id);save();pgMovements()}}
+  $('#dlg').close();save();if(page==='statement')pgStatement();else pgMovements();}
+function delMove(id){const m=state.movements.find(m=>m.id===id);if(m&&confirm('حذف الحركة؟')){logEdit(m.empId,`حذف حركة ${m.type} بمبلغ ${fmt(m.amount)} بتاريخ ${m.date}`);state.movements=state.movements.filter(m=>m.id!==id);save();if(page==='statement')pgStatement();else pgMovements()}}
 
 /* ---------- الرواتب الشهرية ---------- */
 const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['cash','باقي ما له'],['remaining','متبقي عليه']];
@@ -274,7 +278,7 @@ function kashfSummary(rows){
   const keys=Object.keys(groups).sort((a,b)=>a==='__none'?1:b==='__none'?-1:(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b)));
   if(!keys.length)return '';
   return `<div class="panel" style="padding:10px 14px"><h2 style="font-size:17px;margin:0 0 8px">🧾 مجاميع الكشوف — ${curMonthObj().label}</h2>
-  <div class="tblwrap" style="box-shadow:none;max-height:none"><table><thead><tr><th>رقم الكشف</th><th>عدد الموظفين</th><th>باقي ما له</th><th>بنك</th><th>المجموع (باقي ما له + بنك)</th></tr></thead>
+  <div class="tblwrap" style="box-shadow:none;max-height:none"><table><thead><tr><th>رقم الكشف</th><th>عدد الموظفين</th><th class="pcash">باقي ما له</th><th>بنك</th><th>المجموع (باقي ما له + بنك)</th></tr></thead>
   <tbody>${keys.map(k=>{const g=groups[k];return `<tr><td class="name">${k==='__none'?'بدون كشف':esc(k)}</td><td>${g.count}</td><td>${fmt(g.cash)}</td><td>${fmt(g.bank)}</td><td><b>${fmt(g.cash+g.bank)}</b></td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function kashfOptions(rows){
@@ -297,11 +301,17 @@ function printSheet(rows){
   const emps=visiblePayEmps(rows);
   const subset={};for(const e of emps)subset[e.id]=rows[e.id];
   const t=monthTotals(subset);
-  const scope=kashfFilter==='__none'?' — بدون كشف':kashfFilter?` — كشف ${esc(kashfFilter)}`:'';
-  return `<h2>شيت الرواتب — ${curMonthObj().label}${scope}</h2>
-  <table class="printtable"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th>باقي ما له</th><th>ملاحظات</th></tr></thead>
-  <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td class="${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="7">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
-  <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td>${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
+  const kashfs=[...new Set(emps.map(e=>String(rows[e.id].kashf||'')).filter(Boolean))]
+    .sort((a,b)=>(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b)));
+  const kashfTop=kashfFilter==='__none'?'بدون كشف'
+    :kashfFilter?`رقم الكشف: ${esc(kashfFilter)}`
+    :kashfs.length===1?`رقم الكشف: ${esc(kashfs[0])}`
+    :kashfs.length>1?`أرقام الكشوف: ${kashfs.map(esc).join('، ')}`:'بدون كشف';
+  return `<div class="printkashf">${kashfTop}</div>
+  <h2>شيت الرواتب — ${curMonthObj().label}</h2>
+  <table class="printtable"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
+  <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td class="pcash ${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="7">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
+  <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td class="pcash">${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
 }
 function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];
@@ -330,14 +340,176 @@ function setMonthly(empId,key,val){
   save();pgPayroll();
 }
 
+
+/* ---------- صفحة السلف ---------- */
+/* لكل موظف أخد سلفة: إجمالي السلف مجمع، وإجمالي اللي اتدفع (يخصم) مجمع، والباقي */
+function loanRowsData(){
+  const all=computeAll(state);
+  return realEmps().map(e=>{
+    const loans=state.movements.filter(m=>m.empId===e.id&&m.type==='سلفه')
+      .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+    const taken=loans.reduce((a,m)=>a+(parseFloat(m.amount)||0),0);
+    const paid=months().reduce((a,m)=>a+((all[m.key]||{})[e.id]?.deduct||0),0);
+    return {id:e.id,name:e.name,dept:(e.dept||'').trim(),count:loans.length,
+      taken,paid,remaining:taken-paid,
+      lastLoan:loans.length?loans[loans.length-1].date:''};
+  }).filter(r=>r.count>0);
+}
+function loanVisible(){return loanRowsData().filter(r=>
+  (!search||r.name.includes(search))&&passColFilters('loans',r))}
+function loanRowsHtml(){
+  return loanVisible().map(r=>`<tr><td class="name" style="cursor:pointer" title="اضغط لعرض تفاصيل سلف الموظف" onclick="loanDetail(${r.id})">${esc(r.name)}</td>
+  <td>${esc(r.dept)}</td><td>${r.count}</td><td>${fmt(r.taken)}</td><td>${fmt(r.paid)}</td>
+  <td class="${r.remaining>0?'neg':''}"><b>${fmt(r.remaining)}</b></td><td>${esc(r.lastLoan||'—')}</td></tr>`).join('')
+  ||'<tr><td colspan="7">لا يوجد موظفون أخدوا سلف في الفلتر الحالي</td></tr>';
+}
+function loanTotalsHtml(){
+  const list=loanVisible();
+  const t=list.reduce((a,r)=>({taken:a.taken+r.taken,paid:a.paid+r.paid,remaining:a.remaining+r.remaining}),{taken:0,paid:0,remaining:0});
+  return `<tr><td class="name">الإجمالي (${list.length} موظف)</td><td></td><td>${list.reduce((a,r)=>a+r.count,0)}</td>
+  <td>${fmt(t.taken)}</td><td>${fmt(t.paid)}</td><td class="${t.remaining>0?'neg':''}">${fmt(t.remaining)}</td><td></td></tr>`;
+}
+function loanCardsHtml(){
+  const list=loanVisible();
+  const t=list.reduce((a,r)=>({taken:a.taken+r.taken,paid:a.paid+r.paid,remaining:a.remaining+r.remaining}),{taken:0,paid:0,remaining:0});
+  return `<div class="card"><div class="t">إجمالي السلف</div><div class="v">${fmt(t.taken)} د.ك</div></div>
+  <div class="card"><div class="t">إجمالي المدفوع (يخصم)</div><div class="v green">${fmt(t.paid)} د.ك</div></div>
+  <div class="card"><div class="t">الباقي</div><div class="v ${t.remaining>0?'red':'green'}">${fmt(t.remaining)} د.ك</div></div>
+  <div class="card"><div class="t">موظفون أخدوا سلف</div><div class="v">${list.length}</div></div>`;
+}
+/* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
+function updateLoanRows(){
+  const b=$('#loanRows');if(b)b.innerHTML=loanRowsHtml();
+  const f=$('#loanTotals');if(f)f.innerHTML=loanTotalsHtml();
+  const c=$('#loanCards');if(c)c.innerHTML=loanCardsHtml();
+}
+function pgLoans(){
+  $('#main').innerHTML=`
+  <div class="toolbar"><input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updateLoanRows()">
+  <button class="ghost" onclick="window.print()">🖨 طباعة</button>${clearAllBtn('loans')}</div>
+  <div class="cards" id="loanCards">${loanCardsHtml()}</div>
+  <div class="tblwrap"><table><thead><tr>${fbtn('loans','name','الاسم')}${fbtn('loans','dept','القسم')}${fbtn('loans','count','عدد السلف')}${fbtn('loans','taken','إجمالي السلف')}${fbtn('loans','paid','إجمالي المدفوع (يخصم)')}${fbtn('loans','remaining','الباقي')}${fbtn('loans','lastLoan','آخر سلفة')}</tr></thead>
+  <tbody id="loanRows">${loanRowsHtml()}</tbody>
+  <tfoot id="loanTotals">${loanTotalsHtml()}</tfoot></table></div>`;
+}
+function loanDetail(id){
+  const e=state.employees.find(x=>x.id===id);if(!e)return;
+  const all=computeAll(state);
+  const loans=state.movements.filter(m=>m.empId===id&&m.type==='سلفه')
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const r=loanRowsData().find(x=>x.id===id)||{taken:0,paid:0,remaining:0};
+  const pays=months().map(m=>({label:m.label,deduct:(all[m.key]||{})[id]?.deduct||0})).filter(p=>p.deduct);
+  const dlg=$('#dlg');
+  dlg.innerHTML=`<h2>💵 سلف ${esc(e.name)}</h2>
+  <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+    <div class="card"><div class="t">إجمالي السلف</div><div class="v" style="font-size:19px">${fmt(r.taken)} د.ك</div></div>
+    <div class="card"><div class="t">إجمالي المدفوع</div><div class="v green" style="font-size:19px">${fmt(r.paid)} د.ك</div></div>
+    <div class="card"><div class="t">الباقي</div><div class="v ${r.remaining>0?'red':'green'}" style="font-size:19px">${fmt(r.remaining)} د.ك</div></div>
+  </div>
+  <h3 style="margin:10px 0 6px;color:#064e3b">السلف اللي أخدها</h3>
+  ${loans.length?`<div class="tblwrap" style="box-shadow:none;max-height:32vh"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>بيان</th></tr></thead>
+  <tbody>${loans.map(m=>`<tr><td>${esc(m.date)}</td><td>${fmt(m.amount)}</td><td>${esc(m.note||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p>لا توجد سلف مسجلة.</p>'}
+  <h3 style="margin:14px 0 6px;color:#064e3b">المدفوع (يخصم) بالشهور</h3>
+  ${pays.length?`<div class="tblwrap" style="box-shadow:none;max-height:32vh"><table><thead><tr><th>الشهر</th><th>يخصم</th></tr></thead>
+  <tbody>${pays.map(p=>`<tr><td class="name">${p.label}</td><td>${fmt(p.deduct)}</td></tr>`).join('')}</tbody></table></div>`:'<p>لسه ما اتدفعش حاجة.</p>'}
+  <div style="display:flex;gap:8px;margin-top:14px"><button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إغلاق</button></div>`;
+  dlg.showModal();
+}
+
 /* ---------- كشف حساب ---------- */
+/* كيرو هو اللي يحدد خانات طباعة كشف الحساب، واختياره بيتحفظ */
+const STMT_COLS=[['month','الشهر'],['kashf','رقم الكشف'],...COLS];
+function stmtPrintCols(){
+  const saved=Array.isArray(state.stmtPrintCols)?state.stmtPrintCols.filter(k=>STMT_COLS.some(c=>c[0]===k)):[];
+  return saved.length?saved:STMT_COLS.map(c=>c[0]);
+}
+function stmtColsForm(){
+  const cur=stmtPrintCols();const dlg=$('#dlg');
+  dlg.innerHTML=`<h2 style="margin:0 0 10px">🖨 خانات طباعة كشف الحساب</h2>
+  <p style="margin:0 0 10px;color:#46635a">علّم على الخانات اللي عايزها تطلع في الطباعة بس، واختيارك هيتحفظ.</p>
+  <div style="display:flex;gap:8px;margin-bottom:10px">
+    <button class="ghost" type="button" onclick="document.querySelectorAll('.scol input').forEach(c=>c.checked=true)">تحديد الكل</button>
+    <button class="ghost" type="button" onclick="document.querySelectorAll('.scol input').forEach(c=>c.checked=false)">إلغاء الكل</button>
+  </div>
+  <div style="max-height:50vh;overflow:auto;border:1px solid #d9e6df;border-radius:10px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px">
+  ${STMT_COLS.map(([k,l])=>`<label class="scol" style="display:flex;gap:8px;align-items:center;padding:6px 4px;cursor:pointer"><input type="checkbox" value="${k}" ${cur.includes(k)?'checked':''}> ${l}</label>`).join('')}
+  </div>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+    <button class="act" type="button" onclick="saveStmtCols()">حفظ</button>
+    <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إغلاق</button>
+  </div>`;
+  dlg.showModal();
+}
+function saveStmtCols(){
+  const checked=[...document.querySelectorAll('.scol input:checked')].map(c=>c.value);
+  if(!checked.length){toast('اختار خانة واحدة على الأقل للطباعة');return}
+  state.stmtPrintCols=checked;
+  $('#dlg').close();save();pgStatement();
+}
+function stmtPrintSheet(all){
+  const emp=state.employees.find(e=>e.id===stmtEmp);
+  const cols=STMT_COLS.filter(([k])=>stmtPrintCols().includes(k));
+  const cell=(k,m,r)=>k==='month'?`<td class="pname">${m.label}</td>`
+    :k==='kashf'?`<td>${esc(r.kashf||'—')}</td>`
+    :`<td class="${k==='cash'?'pcash':k==='totalDue'?'pdue':''} ${r[k]<0?'neg':''}">${fmt(r[k])}</td>`;
+  const totals={};for(const m of stmtMonths()){const r=all[m.key][stmtEmp];
+    for(const [k] of cols)if(k!=='month'&&k!=='kashf')totals[k]=(totals[k]||0)+(r[k]||0);}
+  return `<h2>كشف حساب — ${esc(emp?emp.name:'')}</h2>
+  <table class="printtable"><thead><tr>${cols.map(([k,l])=>`<th class="${k==='cash'?'pcash':''}">${l}</th>`).join('')}</tr></thead>
+  <tbody>${stmtMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr>${cols.map(([k])=>cell(k,m,r)).join('')}</tr>`}).join('')}</tbody>
+  <tfoot><tr>${cols.map(([k],i)=>i===0?'<td class="pname">الإجمالي</td>'
+    :k==='month'||k==='kashf'?'<td></td>'
+    :`<td class="${k==='cash'?'pcash':k==='totalDue'?'pdue':''}">${fmt(totals[k]||0)}</td>`).join('')}</tr></tfoot></table>`;
+}
+let stmtTab='account', stmtMoveEmp='', stmtMoveMonth='';
+function stmtMovesList(){
+  return [...state.movements]
+    .filter(m=>(!stmtMoveEmp||m.empId===+stmtMoveEmp)
+      &&(!stmtMoveMonth||String(m.date).slice(0,7)===stmtMoveMonth))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+}
+function stmtMoveMonths(){
+  const keys=new Set(months().map(m=>m.key));
+  for(const m of state.movements){const ym=String(m.date||'').slice(0,7);if(/^\d{4}-\d{2}$/.test(ym))keys.add(ym);}
+  return [...keys].sort().reverse().map(makeMonth);
+}
+function stmtMovesRows(){
+  return stmtMovesList().map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td>${esc(m.note||'')}</td>
+  <td class="actcell" style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')
+  ||'<tr><td colspan="6">لا توجد حركات يومية في الفلتر الحالي</td></tr>';
+}
+function stmtMovesPrint(){
+  const emp=stmtMoveEmp?state.employees.find(e=>e.id===+stmtMoveEmp):null;
+  const mon=stmtMoveMonth?makeMonth(stmtMoveMonth).label:'كل الشهور';
+  return `<h2>الحركات اليومية — ${esc(emp?emp.name:'كل الموظفين')} — ${mon}</h2>
+  <table class="printtable"><thead><tr><th>التاريخ</th><th>اسم الموظف</th><th>الحركة</th><th>المبلغ / الأيام</th><th>بيان</th></tr></thead>
+  <tbody>${stmtMovesList().map(m=>`<tr><td>${esc(m.date)}</td><td class="pname">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td>${esc(m.note||'')}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد حركات يومية في الفلتر الحالي</td></tr>'}</tbody></table>`;
+}
 function pgStatement(){
   const all=computeAll(state);
-  $('#main').innerHTML=`
+  const tabs=`<div class="toolbar" style="margin-bottom:10px">
+    <button class="${stmtTab==='account'?'act':'ghost'}" onclick="stmtTab='account';pgStatement()">🧾 كشف الحساب</button>
+    <button class="${stmtTab==='moves'?'act':'ghost'}" onclick="stmtTab='moves';pgStatement()">📅 الحركات اليومية</button></div>`;
+  if(stmtTab==='moves'){
+    $('#main').innerHTML=`${tabs}
+    <div class="toolbar">
+      <select onchange="stmtMoveEmp=this.value;pgStatement()"><option value="">كل الموظفين</option>${realEmps().map(e=>`<option value="${e.id}" ${String(stmtMoveEmp)===String(e.id)?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+      <select onchange="stmtMoveMonth=this.value;pgStatement()"><option value="">كل الشهور</option>${stmtMoveMonths().map(m=>`<option value="${m.key}" ${stmtMoveMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
+      <button class="act" onclick="moveForm()">➕ حركة جديدة</button>
+      <button class="ghost" onclick="window.print()">🖨 طباعة</button>
+      <span>${stmtMovesList().length} حركة</span></div>
+    <div class="tblwrap"><table><thead><tr><th>التاريخ</th><th>اسم الموظف</th><th>الحركة</th><th>المبلغ / الأيام</th><th>بيان</th><th></th></tr></thead>
+    <tbody>${stmtMovesRows()}</tbody></table></div>
+    <div class="printsheet">${stmtMovesPrint()}</div>`;
+    return;
+  }
+  $('#main').innerHTML=`${tabs}
   <div class="toolbar"><select onchange="stmtEmp=+this.value;pgStatement()">${realEmps().map(e=>`<option value="${e.id}" ${stmtEmp===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+  <button class="ghost" onclick="stmtColsForm()">🖨 خانات الطباعة</button>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}</div>
   <div class="tblwrap"><table><thead><tr><th>الشهر</th><th>رقم الكشف</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
-  <tbody>${stmtMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td><td>${esc(r.kashf||'—')}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+  <tbody>${stmtMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td><td>${esc(r.kashf||'—')}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
+  <div class="printsheet">${stmtPrintSheet(all)}</div>`;
 }
 
 /* ---------- تصدير إكسيل ---------- */
