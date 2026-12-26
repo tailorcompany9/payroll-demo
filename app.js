@@ -14,13 +14,16 @@ async function init(){
 {id:5,date:'2027-01-08',empId:1,type:'خصومات',amount:10,note:'تجريبي'},
 {id:6,date:'2027-01-20',empId:12,type:'أوفر تايم',amount:40,note:'تجريبي'}],
 months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],monthly:{'2026-12':{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15},12:{traveling:true}},'2027-01':{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
-  normalizeState(state);curMonth=state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;renderNav();render();
+  normalizeState(state);curMonth=state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;applySettings();renderNav();render();
 }
-const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
-function renderNav(){$('#nav').innerHTML=PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}
+const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت'],['settings','⚙️ الإعدادات']];
+function renderNav(){const cur=PAGES.find(([k])=>k===page);$('#nav').innerHTML=`<div class="navdrop"><button class="navtoggle" onclick="toggleNav(event)" aria-haspopup="true">☰ ${cur?cur[1]:''} ▾</button><div class="navmenu" id="navMenu">${PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}</div></div>`}
+function toggleNav(e){e.stopPropagation();$('#navMenu')?.classList.toggle('open')}
+document.addEventListener('click',e=>{if(!e.target.closest('.navdrop'))$('#navMenu')?.classList.remove('open')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#navMenu')?.classList.remove('open')});
 function go(p){page=p;search='';editingPayEmp=null;kashfFilter='';renderNav();render();window.scrollTo(0,0)}
 function realEmps(){return state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)}
-function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,export:pgExport,audit:pgAudit})[page]()}
+function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,export:pgExport,audit:pgAudit,settings:pgSettings})[page]()}
 
 
 /* ---------- الشهور: الرواتب أوتوماتيك، والتحديد لكشف الحساب بس ---------- */
@@ -181,12 +184,6 @@ function pgHome(){
     </table></div></div>`;
   }).join('');
   $('#main').innerHTML=`
-  <div class="cards">
-    <div class="card" style="cursor:pointer" title="اضغط لعرض أسماء المداومين" onclick="homeNames('${cur.key}','present')"><div class="t">الموظفون المداومون — ${cur.label}</div><div class="v green">${cur.present}</div></div>
-    <div class="card" style="cursor:pointer" title="اضغط لعرض أسماء المسافرين" onclick="homeNames('${cur.key}','travelers')"><div class="t">الموظفون المسافرون — ${cur.label}</div><div class="v gold">✈️ ${cur.travelers}</div></div>
-    <div class="card"><div class="t">إجمالي رواتب ${cur.label} (بنك + باقي ما له)</div><div class="v green">${fmt(cur.salaries)} د.ك</div></div>
-    <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${cur.remaining?'red':''}">${fmt(cur.remaining)} د.ك</div></div>
-  </div>
   <div class="toolbar"><label style="font-weight:700">السنة <select onchange="homeYear=+this.value;pgHome()">${years.map(y=>`<option value="${y.year}" ${homeYear===y.year?'selected':''}>${y.year}</option>`).join('')}</select></label></div>
   ${yearPanels}`;
 }
@@ -235,7 +232,7 @@ function saveEmp(ev,id){
 
 function delEmp(id){
   const e=state.employees.find(x=>x.id===id);if(!e)return;
-  if(!confirm(`حذف الموظف «${e.name}»؟\nهيتمسح الموظف وحركاته اليومية وبيانات رواتبه الشهرية، ومش هينفع التراجع.`))return;
+  if(!confirm(tr(`حذف الموظف «${e.name}»؟\nهيتمسح الموظف وحركاته اليومية وبيانات رواتبه الشهرية، ومش هينفع التراجع.`)))return;
   state.employees=state.employees.filter(x=>x.id!==id);
   state.movements=state.movements.filter(m=>m.empId!==id);
   state.history=(state.history||[]).filter(h=>h.empId!==id);
@@ -330,7 +327,7 @@ function moveForm(id){
   dlg.showModal();
 }
 function saveMove(ev,id){ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
-  const emp=empByName(d.empName);if(!emp){alert('اختر موظفاً من نتائج البحث بالاسم');return;}const data={date:d.date,empId:emp.id,type:d.type,amount:parseFloat(d.amount)||0,note:d.note||''};
+  const emp=empByName(d.empName);if(!emp){alert(tr('اختر موظفاً من نتائج البحث بالاسم'));return;}const data={date:d.date,empId:emp.id,type:d.type,amount:parseFloat(d.amount)||0,note:d.note||''};
   if(id){
     const m=state.movements.find(m=>m.id===id);
     logEdit(m.empId,`تعديل حركة ${m.type} بتاريخ ${m.date}: المبلغ من ${fmt(m.amount)} إلى ${fmt(data.amount)}${data.type!==m.type?`، والنوع إلى ${data.type}`:''}${data.date!==m.date?`، والتاريخ إلى ${data.date}`:''}`);
@@ -340,7 +337,7 @@ function saveMove(ev,id){ev.preventDefault();const d=Object.fromEntries(new Form
     logEdit(data.empId,`إضافة حركة ${data.type} بمبلغ ${fmt(data.amount)} بتاريخ ${data.date}`);
   }
   $('#dlg').close();save();if(page==='statement')pgStatement();else pgMovements();}
-function delMove(id){const m=state.movements.find(m=>m.id===id);if(m&&confirm('حذف الحركة؟')){logEdit(m.empId,`حذف حركة ${m.type} بمبلغ ${fmt(m.amount)} بتاريخ ${m.date}`);state.movements=state.movements.filter(m=>m.id!==id);save();if(page==='statement')pgStatement();else pgMovements()}}
+function delMove(id){const m=state.movements.find(m=>m.id===id);if(m&&confirm(tr('حذف الحركة؟'))){logEdit(m.empId,`حذف حركة ${m.type} بمبلغ ${fmt(m.amount)} بتاريخ ${m.date}`);state.movements=state.movements.filter(m=>m.id!==id);save();if(page==='statement')pgStatement();else pgMovements()}}
 
 /* ---------- الرواتب الشهرية ---------- */
 const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['cash','باقي ما له'],['remaining','متبقي عليه']];
@@ -507,9 +504,9 @@ function updateLoanRows(){
 }
 let loanTab='summary', loanMonth='';
 function loanTabsHtml(){
-  return `<div class="toolbar" style="margin-bottom:10px">
-    <button class="${loanTab==='summary'?'act':'ghost'}" onclick="loanTab='summary';pgLoans()">💵 السلف</button>
-    <button class="${loanTab==='monthly'?'act':'ghost'}" onclick="loanTab='monthly';pgLoans()">🧾 السلفة وإجمالي ما له بالشهر</button></div>`;
+  return `<div class="toolbar" style="margin-bottom:10px"><select class="tabselect" onchange="loanTab=this.value;pgLoans()">
+    <option value="summary" ${loanTab==='summary'?'selected':''}>💵 السلف</option>
+    <option value="monthly" ${loanTab==='monthly'?'selected':''}>🧾 السلفة وإجمالي ما له بالشهر</option></select></div>`;
 }
 /* التاب التانية: الاسم وإجمالي ما له حسب فلتر الشهر والسلفة اللي عليه
    (باقي السلفة لحد آخر الشهر المختار)، وجنبها خانة «يخصم» فاضية */
@@ -673,9 +670,9 @@ function stmtMovesPrint(){
 }
 function pgStatement(){
   const all=computeAll(state);
-  const tabs=`<div class="toolbar" style="margin-bottom:10px">
-    <button class="${stmtTab==='account'?'act':'ghost'}" onclick="stmtTab='account';pgStatement()">🧾 كشف الحساب</button>
-    <button class="${stmtTab==='moves'?'act':'ghost'}" onclick="stmtTab='moves';pgStatement()">📅 الحركات اليومية</button></div>`;
+  const tabs=`<div class="toolbar" style="margin-bottom:10px"><select class="tabselect" onchange="stmtTab=this.value;pgStatement()">
+    <option value="account" ${stmtTab==='account'?'selected':''}>🧾 كشف الحساب</option>
+    <option value="moves" ${stmtTab==='moves'?'selected':''}>📅 الحركات اليومية</option></select></div>`;
   if(stmtTab==='moves'){
     $('#main').innerHTML=`${tabs}
     <div class="toolbar">
@@ -698,6 +695,123 @@ function pgStatement(){
   <div class="printsheet">${stmtPrintSheet(all)}</div>`;
 }
 
+
+/* ---------- الإعدادات: اللون والخط والعنوان واللغة ---------- */
+const DEFAULT_TITLE=document.querySelector('header h1')?.textContent||'برنامج الرواتب';
+const FONTS=[["'Segoe UI',Tahoma,Arial,sans-serif",'Segoe UI'],["Tahoma,Arial,sans-serif",'Tahoma'],["Arial,sans-serif",'Arial'],["'Traditional Arabic','Times New Roman',serif",'Traditional Arabic'],["'Simplified Arabic',Tahoma,sans-serif",'Simplified Arabic'],["Georgia,'Times New Roman',serif",'Georgia']];
+const COLOR_PRESETS=['#0b6b4f','#1d4ed8','#7c3aed','#b45309','#be123c','#0f766e','#334155','#a16207'];
+function settings(){state.settings=state.settings||{};return state.settings}
+const I18N={
+'برنامج الرواتب — تجريبي':'Payroll Program — Demo','برنامج الرواتب':'Payroll Program',
+'نسخة تجريبية ببيانات وهمية للتجربة فقط — البرنامج الأصلي على الويندوز ببياناتك الحقيقية':'Demo with fake data for trying only — the real program on Windows has your real data',
+'الموظفون والحركات اليومية والرواتب الشهرية والسلف وكشف الحساب — يعمل بدون إنترنت وبياناتك على جهازك':'Employees, daily movements, monthly payroll, loans and statements — works offline, your data stays on your device',
+'إصدار':'Version','الرئيسية':'Home','الموظفون':'Employees','الحركات اليومية':'Daily Movements','الرواتب الشهرية':'Monthly Payroll',
+'السلف':'Loans','كشف حساب':'Statement','كشف الحساب':'Statement','تصدير إكسيل':'Export Excel','مراجعة الشيت':'Sheet Review','الإعدادات':'Settings',
+'رواتب سنة':'Payroll of','إجمالي سنة':'Total of','إجمالي السنة':'Year total','إجمالي الموظفين':'Total employees','مداوم':'Present','مسافر':'Traveling',
+'المداومون':'Present employees','المسافرون':'Traveling employees','المداومين':'present employees','المسافرين':'traveling employees',
+'لا يوجد موظفون':'No employees','اضغط لعرض أسماء':'Click to show names of','لا توجد رواتب بعد':'No payroll yet',
+'رسم بياني دائري لإجمالي رواتب شهور السنة':'Pie chart of monthly payroll totals','السنة':'Year','الشهر':'Month','رواتب':'Payroll',
+'يناير':'January','فبراير':'February','مارس':'March','أبريل':'April','مايو':'May','يونيو':'June','يوليو':'July','أغسطس':'August','سبتمبر':'September','أكتوبر':'October','نوفمبر':'November','ديسمبر':'December',
+'ابحث بالاسم أو رقم الكشف':'Search by name or statement no.','ابحث باسم الموظف':'Search by employee name','ابحث بالاسم':'Search by name','ابحث في القيم':'Search values',
+'كل الأقسام':'All departments','موظف جديد':'New employee','اسم الموظف':'Employee name','القسم':'Department','الوظيفة':'Job','نوع الأجر':'Pay type',
+'الراتب الثابت':'Fixed salary','قطعة':'Piece','البنك':'Bank','التأمين':'Insurance','تعديل':'Edit','حذف':'Delete','حفظ':'Save','إلغاء':'Cancel','إغلاق':'Close',
+'تعديل موظف':'Edit employee','إضافة الموظف':'Add employee','نوع الأجر (ثابت / قطعة / ثابت + عموله)':'Pay type (fixed / piece / fixed + commission)',
+'ثابت + عموله':'Fixed + commission','ثابت':'Fixed','الراتب والعمولة وعمولة الموديل والبنك والتأمين تتعدل من الرواتب الشهرية في الشهر المطلوب، وتسري عليه وعلى اللي بعده بس.':'Salary, commission, model commission, bank and insurance are edited from Monthly Payroll in the required month, applying from that month onward only.',
+'حذف الموظف':'Delete employee','هيتمسح الموظف وحركاته اليومية وبيانات رواتبه الشهرية، ومش هينفع التراجع.':'The employee, their daily movements and monthly payroll data will be deleted. This cannot be undone.',
+'اضغط لعرض تعديلات الموظف':'Click to show employee edits','تعديلات':'Edits of','لسه ما فيش تعديلات متسجلة على الموظف ده. أي تعديل من دلوقتي هيظهر هنا.':'No edits recorded for this employee yet. Any edit from now on will appear here.',
+'الراتب الأساسي':'Base salary','العمولة':'Commission','عمولة الموديل':'Model commission','عدد القطع':'Pieces','الموديل':'Model',
+'تعليم الموظف مداوماً من':'Marking employee present from','تعليم الموظف مسافراً (إلغاء علامة المداوم) من':'Marking employee traveling (removing present mark) from',
+'حركة جديدة':'New movement','التاريخ':'Date','الحركة':'Movement','المبلغ / الأيام':'Amount / days','بيان':'Note','لا توجد حركات مسجلة بعد':'No movements recorded yet',
+'تعديل حركة يومية':'Edit daily movement','حركة يومية جديدة':'New daily movement','المبلغ (أو أيام الغياب)':'Amount (or absence days)',
+'اختر موظفاً من نتائج البحث بالاسم':'Choose an employee from the name search results','تعديل حركة':'Edit movement','إضافة حركة':'Add movement',
+'حذف الحركة؟':'Delete this movement?','حذف حركة':'Delete movement','بمبلغ':'amount','بتاريخ':'on','المبلغ من':'Amount from','، والنوع إلى':', type to','، والتاريخ إلى':', date to',
+'أوفر تايم':'Overtime','مكافئات':'Bonuses','إضافات اخري':'Other additions','إضافات أخرى':'Other additions','غياب':'Absence','أيام الغياب':'Absence days','خصم الغياب':'Absence deduction',
+'اقامه':'Residence','إقامة':'Residence','سلفه':'Loan','سلفة':'Loan','خصومات اخري':'Other deductions','خصومات أخرى':'Other deductions','خصومات':'Deductions','ما قبله':'Previous balance',
+'فلتر':'Filter','مسح كل الفلاتر':'Clear all filters','تحديد الكل':'Select all','إلغاء الكل':'Clear all','لا توجد قيم':'No values','تطبيق':'Apply','مسح الفلتر':'Clear filter',
+'إجمالي ما له':'Total due','يخصم':'Deduct','خصم التأمين':'Insurance deduction','باقي ما له':'Remaining due','إجمالي ما عليه':'Total owed','متبقي عليه':'Remaining owed',
+'رقم الكشف':'Statement no.','ملاحظات':'Notes','بدون كشف':'No statement','كل الكشوف':'All statements','كشوف رقم':'Statements','كشف رقم':'Statement','كشف':'Statement',
+'مجاميع الكشوف':'Statement totals','عدد الموظفين':'Employees','المجموع (باقي ما له + بنك)':'Total (remaining due + bank)','بنك':'Bank',
+'رواتب شهر':'Payroll of','لا يوجد موظفون في الفلتر الحالي':'No employees in the current filter','فلتر مداوم / مسافر':'Present / traveling filter','مداوم / مسافر':'Present / traveling',
+'ما فيش تغيير يتحفظ':'No change to save','طباعة':'Print','الإجمالي':'Total','الاسم':'Name','د.ك':'KWD','تجريبي':'Demo','موظف':'employee','شهر':'month',
+'السلفة وإجمالي ما له بالشهر':'Loan & total due by month','السلفة وإجمالي ما له':'Loan & total due','السلفة اللي عليه':'Outstanding loan',
+'إجمالي السلف':'Total loans','إجمالي المدفوع (يخصم)':'Total paid (deduct)','إجمالي المدفوع':'Total paid','الباقي':'Remaining','عدد السلف':'Loans count','آخر سلفة':'Last loan',
+'موظفون أخدوا سلف':'Employees who took loans','اضغط لعرض تفاصيل سلف الموظف':'Click to show employee loan details',
+'لا يوجد موظفون أخدوا سلف في الفلتر الحالي':'No employees with loans in the current filter','لا يوجد موظفون عليهم سلفة في الشهر ده':'No employees with an outstanding loan this month',
+'السلف اللي أخدها':'Loans taken','المبلغ':'Amount','لا توجد سلف مسجلة.':'No loans recorded.','المدفوع (يخصم) بالشهور':'Paid (deduct) by month','لسه ما اتدفعش حاجة.':'Nothing paid yet.','سلف':'loans',
+'تحديد شهور كشف الحساب':'Set statement months','حذف الشهر من كشف الحساب':'Remove month from statement','إضافة شهر':'Add month','إضافة الشهر':'Add the month',
+'من شهر':'From month','إلى شهر':'To month','تطبيق الفترة':'Apply period','الشهر ده موجود أصلاً':'This month already exists','لازم يفضل شهر واحد على الأقل':'At least one month must remain',
+'شهر البداية بعد شهر النهاية':'Start month is after end month','الفترة كبيرة قوي، أقصى حاجة':'Period too long, maximum',
+'التحديد ده لكشف الحساب بس. الرواتب الشهرية أوتوماتيك: أول ما الشهر يبدأ بيتحسب على طول من غير ما تحدده.':'This selection is for the statement only. Monthly payroll is automatic: as soon as a month starts it is calculated right away.',
+'خانات الطباعة':'Print columns','خانات طباعة كشف الحساب':'Statement print columns','علّم على الخانات اللي عايزها تطلع في الطباعة بس، واختيارك هيتحفظ.':'Tick the columns you want in print only; your choice is saved.',
+'اختار خانة واحدة على الأقل للطباعة':'Choose at least one column for printing','كل الشهور':'All months','كل الموظفين':'All employees','لا توجد حركات يومية في الفلتر الحالي':'No daily movements in the current filter',
+'تنزيل شيت إكسيل طبق الأصل من ملفك':'Download an Excel sheet identical to your file','تنزيل شيت الإكسيل':'Download Excel sheet',
+'نسخة احتياطية من بيانات البرنامج':'Backup of program data','تنزيل نسخة احتياطية':'Download backup','استرجاع نسخة':'Restore backup',
+'جارٍ تجهيز الملف':'Preparing the file','تم تنزيل الملف:':'File downloaded:','تم الإلغاء':'Cancelled',
+'في النسخة التجريبية التصدير مقفول، وبيشتغل في برنامج الويندوز ببياناتك الحقيقية.':'Export is locked in the demo; it works in the Windows program with your real data.',
+'حدث خطأ:':'An error occurred:','تم الحفظ':'Saved',
+'دي نسخة تجريبية ببيانات وهمية. البرنامج الأصلي على الويندوز فيه مراجعة شيتك الحقيقي والأخطاء اللي لقيناها وإصلاحها، وتصدير إكسيل طبق الأصل من ملفك.':'This is a demo with fake data. The real Windows program contains the review of your actual sheet, the errors found and fixed, and an identical Excel export.',
+'جرّب: ضيف حركة يومية، أو عدّل عدد القطع في الرواتب الشهرية، وهتلاقي الحسابات بتتحدث لوحدها.':'Try: add a daily movement, or edit piece counts in Monthly Payroll, and the calculations update by themselves.',
+'اللون':'Color','الخط':'Font','حجم الخط':'Font size','عنوان البرنامج':'Program title','اللغة':'Language','العربية':'Arabic','الإنجليزية':'English',
+'اختر لون البرنامج':'Choose the program color','لون مخصص':'Custom color','رجوع للافتراضي':'Reset to default',
+'الإعدادات بتتحفظ على الجهاز وتفضل ثابتة.':'Settings are saved on this device and stay fixed.'
+};
+const I18N_KEYS=Object.keys(I18N).sort((a,b)=>b.length-a.length);
+function tr(s){if(settings().lang!=='en'||!s)return s;let out=String(s);for(const k of I18N_KEYS)if(out.includes(k))out=out.split(k).join(I18N[k]);return out}
+let translating=false;
+function translateDom(){
+  if(settings().lang!=='en'||translating)return;translating=true;
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+  for(const n of nodes){if(n.parentElement?.closest('header h1'))continue;const t=tr(n.nodeValue);if(t!==n.nodeValue)n.nodeValue=t}
+  document.querySelectorAll('[placeholder],[title]').forEach(el=>{
+    for(const a of ['placeholder','title']){const v=el.getAttribute(a);if(v){const t=tr(v);if(t!==v)el.setAttribute(a,t)}}
+  });
+  translating=false;
+}
+new MutationObserver(()=>{if(settings().lang==='en')translateDom()}).observe(document.documentElement,{childList:true,subtree:true});
+function applySettings(){
+  const s=settings(),color=s.color||'#0b6b4f',font=s.font||FONTS[0][0],size=s.fontSize||16;
+  let st=document.querySelector('#settingsStyle');
+  if(!st){st=document.createElement('style');st.id='settingsStyle';document.head.appendChild(st)}
+  st.textContent=`body{font-family:${font};font-size:${size}px}
+  header{background:linear-gradient(135deg,color-mix(in srgb,${color} 72%,#000),${color})!important}
+  .navtoggle,button.act,.navmenu button.active{background:${color}!important;border-color:${color}!important}
+  th{background:color-mix(in srgb,${color} 78%,#000)!important}
+  .panel h2,.green{color:${color}!important}
+  .tabselect{border-color:${color}!important;color:${color}!important}
+  input,select,textarea,button{font-family:${font}}`;
+  const title=s.title||DEFAULT_TITLE;
+  const h=document.querySelector('header h1');if(h)h.textContent=title;
+  document.title=title;
+  document.documentElement.lang=s.lang==='en'?'en':'ar';
+  document.documentElement.dir=s.lang==='en'?'ltr':'rtl';
+  if(s.lang==='en')translateDom();
+}
+function setSetting(k,v){settings()[k]=v;save();applySettings();renderNav();render()}
+function resetSettings(){state.settings={};save();applySettings();renderNav();render()}
+function pgSettings(){
+  const s=settings(),color=s.color||'#0b6b4f';
+  $('#main').innerHTML=`<div class="panel" style="max-width:640px"><h2>⚙️ الإعدادات</h2>
+  <form class="grid" onsubmit="event.preventDefault()">
+  <label>عنوان البرنامج<input value="${esc(s.title||DEFAULT_TITLE)}" onchange="setSetting('title',this.value.trim())"></label>
+  <label>اللغة<select onchange="setSetting('lang',this.value)">
+    <option value="ar" ${s.lang!=='en'?'selected':''}>العربية</option>
+    <option value="en" ${s.lang==='en'?'selected':''}>الإنجليزية (English)</option></select></label>
+  <label>الخط<select onchange="setSetting('font',this.value)">
+    ${FONTS.map(([v,l])=>`<option value="${esc(v)}" ${(s.font||FONTS[0][0])===v?'selected':''}>${l}</option>`).join('')}</select></label>
+  <label>حجم الخط<select onchange="setSetting('fontSize',+this.value)">
+    ${[14,15,16,17,18,20].map(n=>`<option value="${n}" ${(s.fontSize||16)===n?'selected':''}>${n}</option>`).join('')}</select></label>
+  </form>
+  <p style="margin:16px 0 8px;font-weight:700">اللون — اختر لون البرنامج</p>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+    ${COLOR_PRESETS.map(c=>`<button type="button" title="${c}" onclick="setSetting('color','${c}')" style="width:42px;height:42px;border-radius:50%;background:${c};border:${color===c?'4px solid #17352b':'2px solid #c9d8d0'};cursor:pointer"></button>`).join('')}
+    <label style="display:flex;align-items:center;gap:6px">لون مخصص <input type="color" value="${color}" onchange="setSetting('color',this.value)" style="width:52px;height:42px;padding:2px;cursor:pointer"></label>
+  </div>
+  <p style="color:#5a7268">الإعدادات بتتحفظ على الجهاز وتفضل ثابتة.</p>
+  <button class="ghost" onclick="resetSettings()">رجوع للافتراضي</button></div>`;
+}
+
+
 /* ---------- تصدير إكسيل ---------- */
 function pgExport(){
   $('#main').innerHTML=`<div class="panel"><h2>📥 تنزيل شيت إكسيل طبق الأصل من ملفك</h2>
@@ -716,7 +830,7 @@ async function doExport(){
   }catch(e){msg.innerHTML=`<div class="err">حدث خطأ: ${esc(e.message)}</div>`}
 }
 function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='نسخة-احتياطية-الرواتب.json';a.click()}
-function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{state=normalizeState(JSON.parse(t));curMonth=state.months[state.months.length-1];save();render()})}
+function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{state=normalizeState(JSON.parse(t));curMonth=state.months[state.months.length-1];applySettings();save();renderNav();render()})}
 
 /* ---------- مراجعة الشيت ---------- */
 function pgAudit(){
