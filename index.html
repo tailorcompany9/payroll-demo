@@ -41,30 +41,33 @@ td.actcell{position:sticky;left:0;background:#fff;box-shadow:-4px 0 6px #0001;z-
 body[data-page="payroll"] header,body[data-page="payroll"] #kashfSummary,body[data-page="payroll"] main>.tblwrap{display:none}
 body[data-page="statement"] header,body[data-page="statement"] main>.tblwrap{display:none}
 body[data-page="loans"] header,body[data-page="loans"] main>.tblwrap,body[data-page="loans"] .cards{display:none}
-.printsheet{display:block;color:#000}.printsheet h2{text-align:center;color:#064e3b;margin:0 0 12px;font-size:25px;font-weight:800}.printkashf{text-align:center;font-size:27px;font-weight:900;color:#581c87;background:#f3e8ff;border:2.5px solid #7c3aed;border-radius:12px;padding:9px 16px;margin:0 auto 12px;width:fit-content;max-width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-table.printtable{font-size:16.5px;font-weight:600;color:#000;white-space:normal}
-table.printtable th{background:#b8860b;color:#fff;font-size:17.5px;font-weight:800;border:1.5px solid #8a6508;padding:12px 9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-table.printtable td{border:1.5px solid #9db8aa;padding:10px 9px}
-table.printtable td.pname{background:#fde68a!important;font-weight:800;color:#000;text-align:right;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-table.printtable td.pdue{background:#bfdbfe!important;font-weight:800;color:#1e3a8a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-table.printtable tfoot td{background:#e8f3ec!important;font-weight:800;border-top:2px solid #064e3b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-table.printtable tfoot td.pname{background:#f5e3ac!important}
-table.printtable tfoot td.pdue{background:#bfdbfe!important}
-table.printtable th.pcash{background:#7c3aed!important;color:#fff!important;border-color:#581c87!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-table.printtable td.pcash{background:#e9d5ff!important;color:#581c87!important;font-weight:900;font-size:18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-table.printtable td.pcash.neg{color:#b91c1c!important}
-table.printtable tfoot td.pcash{background:#c4b5fd!important;color:#3b0764!important;font-size:19px}
-table.printtable td.pblank{min-width:110px;height:34px;background:#fff!important}
+header{background:#222!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table{font-size:16px}th{background:#333!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.printsheet{display:block;color:#000}.printsheet h2{text-align:center;color:#000;margin:0 0 14px;font-size:30px;font-weight:900}.printkashf{text-align:center;font-size:32px;font-weight:900;color:#000;background:#e3e3e3;border:3px solid #000;border-radius:12px;padding:10px 18px;margin:0 auto 14px;width:fit-content;max-width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.printtable{font-size:19px;font-weight:700;color:#000;white-space:normal;line-height:1.45}
+table.printtable th{background:#333;color:#fff;font-size:20px;font-weight:900;border:2px solid #000;padding:14px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.printtable td{border:1.8px solid #555;padding:12px 10px;background:#fff}
+table.printtable tbody tr:nth-child(even) td{background:#f0f0f0}
+table.printtable td.pname{background:#dedede!important;font-weight:900;color:#000;text-align:right;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.printtable td.pdue{background:#bdbdbd!important;font-weight:900;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.printtable tfoot td{background:#c9c9c9!important;font-weight:900;font-size:20px;border-top:3px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.printtable tfoot td.pname{background:#b5b5b5!important}
+table.printtable tfoot td.pdue{background:#a3a3a3!important}
+table.printtable th.pcash{background:#000!important;color:#fff!important;border-color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.printtable td.pcash{background:#3d3d3d!important;color:#fff!important;font-weight:900;font-size:21px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.printtable td.pcash.neg{color:#fff!important;text-decoration:underline;text-underline-offset:4px}
+table.printtable tfoot td.pcash{background:#000!important;color:#fff!important;font-size:22px}
+table.printtable td.pblank{min-width:120px;height:42px;background:#fff!important}
 table.printtable.payrollprint{table-layout:fixed;width:100%}table.printtable.payrollprint th,table.printtable.payrollprint td{overflow-wrap:anywhere}
-table.printtable.payrollprint th.pcash{background:#3b2314!important;color:#fff!important;border-color:#2a180c!important}
-table.printtable.payrollprint td.pcash{background:#4a2c17!important;color:#fff!important}
+table.printtable.payrollprint th.pcash{background:#000!important;color:#fff!important;border-color:#000!important}
+table.printtable.payrollprint td.pcash{background:#2b2b2b!important;color:#fff!important}
 table.printtable.payrollprint td.pcash.neg{color:#fff!important}
-table.printtable.payrollprint tfoot td.pcash{background:#3b2314!important;color:#fff!important}
+table.printtable.payrollprint tfoot td.pcash{background:#000!important;color:#fff!important}
 body[data-page="payroll"] main{padding:0}
 @page{margin:0}}
 </style></head><body>
-<header><div style="font-size:34px">🧾</div><div><h1>برنامج الرواتب — تجريبي</h1><div class="sub">نسخة تجريبية ببيانات وهمية للتجربة فقط — البرنامج الأصلي على الويندوز ببياناتك الحقيقية — إصدار 15</div></div></header>
+<header><div style="font-size:34px">🧾</div><div><h1>برنامج الرواتب — تجريبي</h1><div class="sub">نسخة تجريبية ببيانات وهمية للتجربة فقط — البرنامج الأصلي على الويندوز ببياناتك الحقيقية — إصدار 16</div></div></header>
 <nav id="nav"></nav><main id="main"></main><div id="toast"></div>
 <dialog id="dlg"></dialog>
-<script src="calc.js?v=20261227-15"></script><script src="app.js?v=20261227-15"></script>
+<script src="calc.js?v=20261227-16"></script><script src="app.js?v=20261227-16"></script>
 </body></html>
