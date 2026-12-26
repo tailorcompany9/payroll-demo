@@ -144,12 +144,64 @@ function delEmp(id){
 }
 
 /* ---------- الحركات اليومية ---------- */
+/* ---------- فلترة الخانات زي الإكسيل: فلتر على كل عمود ---------- */
+let colFilters={payroll:{},movements:{}};
+function colVal(scope,key,item,rows){
+  if(scope==='payroll'){const r=rows[item.id];
+    if(key==='name')return item.name||'(فارغ)';
+    if(key==='kashf')return r.kashf?String(r.kashf):'(فارغ)';
+    if(key==='notes')return r.notes?String(r.notes):'(فارغ)';
+    return fmt(r[key]);}
+  if(key==='date')return item.date||'(فارغ)';
+  if(key==='emp')return state.employees.find(e=>e.id===item.empId)?.name||'(فارغ)';
+  if(key==='type')return item.type||'(فارغ)';
+  if(key==='amount')return fmt(item.amount);
+  if(key==='note')return item.note?String(item.note):'(فارغ)';
+  return '';}
+function colItems(scope){return scope==='payroll'
+  ?state.employees.filter(e=>e.dept||e.job||e.salary||e.rate1)
+  :state.movements;}
+function passColFilters(scope,item,rows){
+  const f=colFilters[scope];
+  return Object.keys(f).every(k=>f[k].includes(colVal(scope,k,item,rows)));}
+function fbtn(scope,key,label){
+  const on=!!colFilters[scope][key];
+  return `<th>${label} <button type="button" class="fbtn${on?' on':''}" title="فلتر ${label}" onclick="openColFilter('${scope}','${key}','${label}')">▼</button></th>`;}
+function clearAllBtn(scope){
+  return Object.keys(colFilters[scope]).length
+    ?`<button class="ghost" onclick="colFilters.${scope}={};render()">✕ مسح كل الفلاتر</button>`:'';}
+function openColFilter(scope,key,label){
+  const rows=scope==='payroll'?computeAll(state)[curMonth]:null;
+  const vals=[...new Set(colItems(scope).map(it=>colVal(scope,key,it,rows)))]
+    .sort((a,b)=>(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b),'ar'));
+  const cur=colFilters[scope][key];
+  const dlg=$('#dlg');
+  dlg.innerHTML=`<h2 style="margin:0 0 10px">فلتر: ${label}</h2>
+  <input placeholder="ابحث في القيم…" style="width:100%;margin-bottom:10px" oninput="[...document.querySelectorAll('.fopt')].forEach(l=>l.style.display=l.textContent.includes(this.value)?'':'none')">
+  <div style="display:flex;gap:8px;margin-bottom:10px">
+    <button class="ghost" type="button" onclick="document.querySelectorAll('.fopt input').forEach(c=>{if(c.closest('.fopt').style.display!=='none')c.checked=true})">تحديد الكل</button>
+    <button class="ghost" type="button" onclick="document.querySelectorAll('.fopt input').forEach(c=>{if(c.closest('.fopt').style.display!=='none')c.checked=false})">إلغاء الكل</button>
+  </div>
+  <div style="max-height:46vh;overflow:auto;border:1px solid #d9e6df;border-radius:10px;padding:8px">
+  ${vals.map(v=>`<label class="fopt" style="display:flex;gap:8px;align-items:center;padding:6px 4px;cursor:pointer"><input type="checkbox" value="${encodeURIComponent(v)}" ${!cur||cur.includes(v)?'checked':''}> ${esc(v)}</label>`).join('')||'<div>لا توجد قيم</div>'}
+  </div>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+    <button class="act" type="button" onclick="applyColFilter('${scope}','${key}',${vals.length})">تطبيق</button>
+    <button class="ghost" type="button" onclick="delete colFilters.${scope}['${key}'];document.querySelector('#dlg').close();render()">مسح الفلتر</button>
+    <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إغلاق</button>
+  </div>`;
+  dlg.showModal();}
+function applyColFilter(scope,key,total){
+  const checked=[...document.querySelectorAll('.fopt input:checked')].map(c=>decodeURIComponent(c.value));
+  if(checked.length>=total)delete colFilters[scope][key];
+  else colFilters[scope][key]=checked;
+  $('#dlg').close();render();}
 function pgMovements(){
-  const list=[...state.movements].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const list=[...state.movements].filter(m=>passColFilters('movements',m)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   $('#main').innerHTML=`
   <div class="toolbar"><button class="act" onclick="moveForm()">➕ حركة جديدة</button>
-  <span>الأوفر تايم والمكافئات والإضافات تزيد الراتب، والغياب بالأيام، والإقامة والسلفة والخصومات تدخل في «ما عليه»</span></div>
-  <div class="tblwrap"><table><thead><tr><th>التاريخ</th><th>اسم الموظف</th><th>الحركة</th><th>المبلغ / الأيام</th><th>بيان</th><th></th></tr></thead>
+  <span>الأوفر تايم والمكافئات والإضافات تزيد الراتب، والغياب بالأيام، والإقامة والسلفة والخصومات تدخل في «ما عليه»</span>${clearAllBtn('movements')}</div>
+  <div class="tblwrap"><table><thead><tr>${fbtn('movements','date','التاريخ')}${fbtn('movements','emp','اسم الموظف')}${fbtn('movements','type','الحركة')}${fbtn('movements','amount','المبلغ / الأيام')}${fbtn('movements','note','بيان')}<th></th></tr></thead>
   <tbody>${list.map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td>${esc(m.note)}</td>
   <td class="actcell" style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')||'<tr><td colspan="6">لا توجد حركات مسجلة بعد</td></tr>'}</tbody></table></div>`;
 }
@@ -186,7 +238,8 @@ const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
 const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
 function visiblePayEmps(rows){return state.employees.filter(e=>{const r=rows[e.id];return (e.dept||e.job||e.salary||e.rate1)
   &&(!search||e.name.includes(search)||String(r.kashf||'').includes(search))
-  &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))})}
+  &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))
+  &&passColFilters('payroll',e,rows)})}
 function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
     ?(ed?`<td><input type="number" step="any" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
         :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
@@ -241,12 +294,12 @@ function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payR
 function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];
   $('#main').innerHTML=`
-  <div class="toolbar"><select onchange="curMonth=this.value;editingPayEmp=null;kashfFilter='';pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
+  <div class="toolbar"><select onchange="curMonth=this.value;editingPayEmp=null;kashfFilter='';colFilters.payroll={};pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
   <input placeholder="ابحث بالاسم أو رقم الكشف…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
   <select onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
-  <button class="ghost" onclick="window.print()">🖨 طباعة</button></div>
+  <button class="ghost" onclick="window.print()">🖨 طباعة</button>${clearAllBtn('payroll')}</div>
   <div id="kashfSummary">${kashfSummary(rows)}</div>
-  <div class="tblwrap"><table><thead><tr><th>الاسم</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>رقم الكشف</th><th>ملاحظات</th><th>تعديل</th></tr></thead>
+  <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${COLS.map(c=>fbtn('payroll',c[0],c[1])).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل</th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
   <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>`;
 }
