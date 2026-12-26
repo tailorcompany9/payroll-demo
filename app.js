@@ -13,7 +13,7 @@ async function init(){
 {id:4,date:'2026-12-15',empId:7,type:'مكافئات',amount:25,note:'تجريبي'},
 {id:5,date:'2027-01-08',empId:1,type:'خصومات',amount:10,note:'تجريبي'},
 {id:6,date:'2027-01-20',empId:12,type:'أوفر تايم',amount:40,note:'تجريبي'}],
-months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],monthly:{'2026-12':{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15}},'2027-01':{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
+months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],monthly:{'2026-12':{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15},12:{traveling:true}},'2027-01':{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
   normalizeState(state);curMonth=state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;renderNav();render();
 }
 const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت']];
@@ -74,19 +74,45 @@ function empHistory(id){
 function empNameCell(e){return `<td class="name" style="cursor:pointer" title="اضغط لعرض تعديلات الموظف" onclick="empHistory(${e.id})">${esc(e.name)}</td>`}
 
 /* ---------- الرئيسية ---------- */
+function homeMonthStats(all){
+  const real=realEmps();
+  return months().map(m=>{
+    const rows=all[m.key]||{};
+    const travelers=real.filter(e=>rows[e.id]?.traveling).length;
+    const subset={};for(const e of real)subset[e.id]=rows[e.id];
+    const t=monthTotals(subset);
+    return {key:m.key,label:m.label,present:real.length-travelers,travelers,total:real.length,salaries:(t.bank||0)+(t.cash||0),bank:t.bank||0,cash:t.cash||0,remaining:t.remaining||0};
+  });
+}
+function homeChart(stats){
+  const max=Math.max(1,...stats.map(x=>Math.abs(x.salaries)));
+  const w=Math.max(320,stats.length*92),h=250,base=205,top=34;
+  const bw=Math.min(56,(w-40)/Math.max(1,stats.length)*0.58),step=(w-40)/Math.max(1,stats.length);
+  const bars=stats.map((x,i)=>{
+    const bh=Math.max(2,Math.abs(x.salaries)/max*(base-top));
+    const cx=20+step*i+step/2, y=x.salaries>=0?base-bh:base;
+    return `<g><rect x="${cx-bw/2}" y="${y}" width="${bw}" height="${bh}" rx="7" fill="${x.key===curMonth?'#b8860b':'#0b6b4f'}"><title>${x.label}: ${fmt(x.salaries)} د.ك</title></rect>
+    <text x="${cx}" y="${Math.max(16,y-7)}" text-anchor="middle" font-size="12" font-weight="700" fill="#17352b">${fmt(x.salaries)}</text>
+    <text x="${cx}" y="${base+20}" text-anchor="middle" font-size="12" fill="#46635a">${x.label}</text></g>`;
+  }).join('');
+  return `<div style="overflow-x:auto;padding:4px 0"><svg role="img" aria-label="رسم بياني لإجمالي رواتب الشهور" viewBox="0 0 ${w} ${h}" style="display:block;width:100%;min-width:${Math.min(w,720)}px;height:auto">
+  <line x1="14" y1="${base}" x2="${w-8}" y2="${base}" stroke="#9db8ab" stroke-width="2"/>${bars}</svg></div>`;
+}
 function pgHome(){
   const all=computeAll(state);
-  const rows=months().map(m=>{const t=monthTotals(all[m.key]);return `<tr><td class="name">${m.label}</td><td>${fmt(t.bank+t.cash)}</td><td>${fmt(t.bank)}</td><td>${fmt(t.cash)}</td><td>${fmt(t.loan)}</td><td>${fmt(t.totalDue)}</td><td>${fmt(t.remaining)}</td></tr>`}).join('');
-  const t0=monthTotals(all[curMonth]);
+  const stats=homeMonthStats(all);
+  const cur=stats.find(x=>x.key===curMonth)||stats[stats.length-1];
+  const rows=stats.map(x=>`<tr${x.key===curMonth?' style="background:#fff8e6"':''}><td class="name">${x.label}</td><td><b>${x.present}</b></td><td>${x.travelers?'✈️ ':''}<b>${x.travelers}</b></td><td>${x.total}</td><td><b>${fmt(x.salaries)}</b></td><td>${fmt(x.bank)}</td><td>${fmt(x.cash)}</td><td>${fmt(x.remaining)}</td></tr>`).join('');
   $('#main').innerHTML=`
   <div class="cards">
-    <div class="card"><div class="t">الموظفون الفعليون</div><div class="v">${realEmps().length}</div></div>
-    <div class="card"><div class="t">الحركات اليومية المسجلة</div><div class="v">${state.movements.length}</div></div>
-    <div class="card"><div class="t">رواتب ${curMonthObj().label} (بنك + باقي ما له)</div><div class="v green">${fmt(t0.bank+t0.cash)} د.ك</div></div>
-    <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${t0.remaining?'red':''}">${fmt(t0.remaining)} د.ك</div></div>
+    <div class="card"><div class="t">الموظفون المداومون — ${cur.label}</div><div class="v green">${cur.present}</div></div>
+    <div class="card"><div class="t">الموظفون المسافرون — ${cur.label}</div><div class="v gold">✈️ ${cur.travelers}</div></div>
+    <div class="card"><div class="t">إجمالي رواتب ${cur.label} (بنك + باقي ما له)</div><div class="v green">${fmt(cur.salaries)} د.ك</div></div>
+    <div class="card"><div class="t">المتبقي على الموظفين</div><div class="v ${cur.remaining?'red':''}">${fmt(cur.remaining)} د.ك</div></div>
   </div>
-  <div class="panel"><h2>ملخص الشهور</h2><div class="toolbar"><span>الشهور بتتولد وتتحسب أوتوماتيك أول ما الشهر يبدأ — من ${months()[0].label} إلى ${months()[months().length-1].label}</span></div><div class="tblwrap" style="max-height:none"><table>
-  <thead><tr><th>الشهر</th><th>الرواتب (بنك + باقي ما له)</th><th>بنك</th><th class="pcash">باقي ما له</th><th>سلف الشهر</th><th>إجمالي ما لهم</th><th>متبقي عليهم</th></tr></thead>
+  <div class="panel"><h2>📊 رواتب الشهور</h2>${homeChart(stats)}</div>
+  <div class="panel"><h2>ملخص الشهور</h2><div class="tblwrap" style="max-height:none"><table>
+  <thead><tr><th>الشهر</th><th>المداومون</th><th>المسافرون</th><th>إجمالي الموظفين</th><th>إجمالي رواتب الشهر</th><th>بنك</th><th>باقي ما له</th><th>متبقي عليهم</th></tr></thead>
   <tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -150,6 +176,7 @@ function colVal(scope,key,item,rows){
   if(scope==='payroll'){const r=rows[item.id];
     if(key==='name')return item.name||'(فارغ)';
     if(key==='kashf')return r.kashf?String(r.kashf):'(فارغ)';
+    if(key==='traveling')return r.traveling?'مسافر':'مداوم';
     if(key==='notes')return r.notes?String(r.notes):'(فارغ)';
     return fmt(r[key]);}
   if(scope==='loans'){if(key==='name')return item.name||'(فارغ)';
@@ -250,7 +277,7 @@ function visiblePayEmps(rows){return state.employees.filter(e=>{const r=rows[e.i
   &&(!search||e.name.includes(search)||String(r.kashf||'').includes(search))
   &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))
   &&passColFilters('payroll',e,rows)})}
-function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
+function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}<td><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'checked':''} onchange="setTraveling(${e.id},this.checked)"> ${r.traveling?'✈️ مسافر':'مداوم'}</label></td>${COLS.map(([k])=>GUARDED[k]
     ?(ed?`<td><input type="number" step="any" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
         :`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
     :EDITABLE[k]
@@ -295,7 +322,8 @@ function kashfOptions(rows){
 function payTotalsRow(rows){
   const subset={};for(const e of visiblePayEmps(rows))subset[e.id]=rows[e.id];
   const t=monthTotals(subset);
-  return `<tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td><td></td></tr>`;
+  const travelers=visiblePayEmps(rows).filter(e=>rows[e.id].traveling).length;
+  return `<tr><td class="name">الإجمالي</td><td>✈️ ${travelers} مسافر</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td><td></td></tr>`;
 }
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
@@ -326,7 +354,7 @@ function pgPayroll(){
   <select onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${clearAllBtn('payroll')}</div>
   <div id="kashfSummary">${kashfSummary(rows)}</div>
-  <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${COLS.map(c=>fbtn('payroll',c[0],c[1])).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل</th></tr></thead>
+  <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${fbtn('payroll','traveling','مسافر')}${COLS.map(c=>fbtn('payroll',c[0],c[1])).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل</th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
   <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>
   <div id="printSheet" class="printsheet">${printSheet(rows)}</div>`;
@@ -345,6 +373,15 @@ function setMonthly(empId,key,val){
   save();pgPayroll();
 }
 
+
+/* علامة المسافر: تتعلّم في الشهر ده وتكمل في اللي بعده لحد ما تتشال يدوياً */
+function setTraveling(empId,checked){
+  state.monthly[curMonth]=state.monthly[curMonth]||{};
+  state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
+  state.monthly[curMonth][empId].traveling=!!checked;
+  logEdit(empId,checked?`تعليم الموظف مسافراً من ${makeMonth(curMonth).label}`:`إلغاء علامة المسافر من ${makeMonth(curMonth).label}`);
+  save();updatePayRows();
+}
 
 /* ---------- صفحة السلف ---------- */
 /* لكل موظف أخد سلفة: إجمالي السلف مجمع، وإجمالي اللي اتدفع (يخصم) مجمع، والباقي */

@@ -75,6 +75,8 @@ function computeAll(state) {
       const bank = man.bank != null ? n(man.bank) : p ? p.bank : n(emp.bank);
       // رقم الكشف: يتسجل قدام الموظف في الشهر، ويكمل معاه في الشهور اللي بعدها لحد ما يتغير
       const kashf = man.kashf != null ? String(man.kashf) : p ? String(p.kashf||'') : '';
+      // علامة المسافر: تتعلّم في شهر وتكمل في الشهور اللي بعده لحد ما تتشال يدوياً
+      const traveling = man.traveling != null ? !!man.traveling : p ? !!p.traveling : false;
       const pieces = n(man.pieces), model = n(man.model);
       const sum = (type) => state.movements
         .filter((m) => m.empId === emp.id && m.type === type && String(m.date).slice(0, 7) === month.date.slice(0, 7))
@@ -102,7 +104,7 @@ function computeAll(state) {
         empId: emp.id, name: emp.name, salary, rate1, rate2, pieces, model,
         overtime, bonus, otherAdd, absenceDays, absenceDed, totalDue,
         residence, loan, deductions, otherDed, prevBalance, totalOwed,
-        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, cash, remaining, kashf, notes: man.notes || '',
+        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, cash, remaining, kashf, traveling, notes: man.notes || '',
       };
     }
     result[month.key] = rows;
