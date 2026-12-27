@@ -416,8 +416,8 @@ const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
 /* الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك: عرض فقط،
    وما تتعدلش غير بعد دوس «تعديل»، وما تتطبقش غير بعد دوس «حفظ» */
 const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
-/* ألوان تنبيه: إجمالي ما عليه أحمر واضح، متبقي عليه أحمر أخف، والتأمين أزرق — لو فيه قيمة بس */
-const payCellClass=(k,v)=>[v<0?'neg':'',k==='totalOwed'&&v>0?'owed':'',k==='remaining'&&v>0?'owed-remaining':'',k==='insurance'&&v>0?'insurance':''].filter(Boolean).join(' ');
+/* تعليم الخانات: كل خانة «باقي ما له» بلون مختلف، و«متبقي عليه» كلها أحمر فاتح، وإجمالي ما عليه أحمر واضح والتأمين أزرق لو فيه قيمة */
+const payCellClass=(k,v)=>[v<0?'neg':'',k==='cash'?'cash-due':'',k==='totalOwed'&&v>0?'owed':'',k==='remaining'?'owed-remaining':'',k==='insurance'&&v>0?'insurance':''].filter(Boolean).join(' ');
 const normAr=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
 function visiblePayEmps(rows){const q=normAr(search);return state.employees.filter(e=>{const r=rows[e.id];return empActiveIn(e,curMonth)
   &&(!q||normAr(e.name).includes(q)||String(r.kashf||'').includes(q))
@@ -463,7 +463,7 @@ function kashfSummary(rows){
   if(!keys.length)return '';
   return `<div class="panel kashfpanel"><h2 style="font-size:17px;margin:0 0 8px">🧾 مجاميع الكشوف — ${curMonthObj().label}</h2>
   <div class="tblwrap kashfwrap"><table><thead><tr><th>رقم الكشف</th><th>عدد الموظفين</th><th class="pcash">باقي ما له</th><th>بنك</th><th>المجموع (باقي ما له + بنك)</th></tr></thead>
-  <tbody>${keys.map(k=>{const g=groups[k];return `<tr><td class="name">${k==='__none'?'بدون كشف':esc(k)}</td><td>${g.count}</td><td>${fmt(g.cash)}</td><td>${fmt(g.bank)}</td><td><b>${fmt(g.cash+g.bank)}</b></td></tr>`}).join('')}</tbody></table></div></div>`;
+  <tbody>${keys.map(k=>{const g=groups[k];return `<tr><td class="name">${k==='__none'?'بدون كشف':esc(k)}</td><td>${g.count}</td><td class="cash-due">${fmt(g.cash)}</td><td>${fmt(g.bank)}</td><td><b>${fmt(g.cash+g.bank)}</b></td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function kashfOptions(rows){
   const vals=[...new Set(realEmpsIn(curMonth).map(e=>String(rows[e.id].kashf||'')).filter(Boolean))]
