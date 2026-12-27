@@ -861,13 +861,34 @@ const I18N={
 const I18N_KEYS=Object.keys(I18N).sort((a,b)=>b.length-a.length);
 function tr(s){if(settings().lang!=='en'||!s)return s;let out=String(s);for(const k of I18N_KEYS)if(out.includes(k))out=out.split(k).join(I18N[k]);return out}
 let translating=false;
+/* الترجمة قابلة للرجوع: بنحفظ النص العربي الأصلي قبل ترجمته، ولما اللغة ترجع عربي بنرجّع الأصل —
+   خصوصاً النصوص الثابتة اللي مش بتتعاد كتابتها مع كل صفحة (سطر التعريف وشارة الإصدار في الأعلى). */
+const ORIG_TEXT=new WeakMap(),ORIG_ATTR=new WeakMap();
 function translateDom(){
-  if(settings().lang!=='en'||translating)return;translating=true;
+  if(translating)return;translating=true;
+  const en=settings().lang==='en';
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-  for(const n of nodes){if(n.parentElement?.closest('header h1,.name,.pname,[data-notranslate]'))continue;const t=tr(n.nodeValue);if(t!==n.nodeValue)n.nodeValue=t}
+  for(const n of nodes){
+    if(n.parentElement?.closest('header h1,.name,.pname,[data-notranslate]'))continue;
+    const saved=ORIG_TEXT.get(n);
+    if(en){
+      if(saved&&n.nodeValue===saved.translated)continue;
+      const t=tr(n.nodeValue);
+      if(t!==n.nodeValue){ORIG_TEXT.set(n,{orig:n.nodeValue,translated:t});n.nodeValue=t}
+    }else if(saved&&n.nodeValue===saved.translated){n.nodeValue=saved.orig;ORIG_TEXT.delete(n)}
+  }
   document.querySelectorAll('[placeholder],[title]').forEach(el=>{
-    for(const a of ['placeholder','title']){const v=el.getAttribute(a);if(v){const t=tr(v);if(t!==v)el.setAttribute(a,t)}}
+    let saved=ORIG_ATTR.get(el);
+    for(const a of ['placeholder','title']){
+      const v=el.getAttribute(a);if(!v)continue;
+      const s=saved&&saved[a];
+      if(en){
+        if(s&&v===s.translated)continue;
+        const t=tr(v);
+        if(t!==v){saved=saved||{};saved[a]={orig:v,translated:t};ORIG_ATTR.set(el,saved);el.setAttribute(a,t)}
+      }else if(s&&v===s.translated){el.setAttribute(a,s.orig);delete saved[a]}
+    }
   });
   translating=false;
 }
@@ -878,12 +899,13 @@ function applySettings(){
   root.setProperty('--brand',color);
   root.setProperty('--font',font);
   root.setProperty('--fs',size+'px');
-  const title=s.title||DEFAULT_TITLE;
+  /* العنوان الافتراضي بيترجم مع اللغة ويرجع عربي معاها؛ العنوان اللي كتبه المستخدم بنفسه يفضل زي ما هو */
+  const title=s.title||(s.lang==='en'?tr(DEFAULT_TITLE):DEFAULT_TITLE);
   const h=document.querySelector('header h1');if(h)h.textContent=title;
   document.title=title;
   document.documentElement.lang=s.lang==='en'?'en':'ar';
   document.documentElement.dir=s.lang==='en'?'ltr':'rtl';
-  if(s.lang==='en')translateDom();
+  translateDom();
 }
 function setSetting(k,v){settings()[k]=v;save();applySettings();renderNav();render()}
 function resetSettings(){state.settings={};save();applySettings();renderNav();render()}
