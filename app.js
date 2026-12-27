@@ -207,7 +207,7 @@ function pgHome(){
 
 /* ---------- الموظفون ---------- */
 function empList(){const q=search.trim();return state.employees.filter(e=>(!q||e.name.includes(q)||(e.dept||'').includes(q)||(e.job||'').includes(q))&&(!deptFilter||(e.dept||'').trim()===deptFilter))}
-function empRows(){return empList().map(e=>`<tr><td>${e.id}</td><td class="name" style="cursor:pointer" title="اضغط لعرض تعديلات الموظف" onclick="empHistory(${e.id})">${esc(e.name)}${e.lastMonth?`<div style="color:#c0392b;font-size:12.5px;font-weight:700">آخر شهر داوم فيه: ${makeMonth(e.lastMonth).label}</div>`:''}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td>${fmt(e.insurance)}</td>
+function empRows(){return empList().map(e=>`<tr><td>${e.id}</td><td class="name" style="cursor:pointer" title="اضغط لعرض تعديلات الموظف" onclick="empHistory(${e.id})">${esc(e.name)}${e.lastMonth?`<div style="color:#c0392b;font-size:12.5px;font-weight:700">آخر شهر داوم فيه: ${makeMonth(e.lastMonth).label}</div>`:''}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td class="${payCellClass('insurance',e.insurance)}">${fmt(e.insurance)}</td>
   <td style="white-space:nowrap"><button class="ghost" onclick="empForm(${e.id})">تعديل</button> <button class="danger" onclick="delEmp(${e.id})">${e.lastMonth?'تعديل آخر شهر':'حذف'}</button></td></tr>`).join('')}
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updateEmpRows(){const b=$('#empRows');if(b)b.innerHTML=empRows();const c=$('#empCount');if(c)c.textContent=empList().length+' موظف'}
@@ -416,17 +416,19 @@ const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
 /* الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك: عرض فقط،
    وما تتعدلش غير بعد دوس «تعديل»، وما تتطبقش غير بعد دوس «حفظ» */
 const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
+/* ألوان تنبيه: إجمالي ما عليه أحمر واضح، متبقي عليه أحمر أخف، والتأمين أزرق — لو فيه قيمة بس */
+const payCellClass=(k,v)=>[v<0?'neg':'',k==='totalOwed'&&v>0?'owed':'',k==='remaining'&&v>0?'owed-remaining':'',k==='insurance'&&v>0?'insurance':''].filter(Boolean).join(' ');
 const normAr=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
 function visiblePayEmps(rows){const q=normAr(search);return state.employees.filter(e=>{const r=rows[e.id];return empActiveIn(e,curMonth)
   &&(!q||normAr(e.name).includes(q)||String(r.kashf||'').includes(q))
   &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))
   &&passColFilters('payroll',e,rows)})}
 function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
-    ?(ed?`<td><input type="number" step="any" min="0" inputmode="decimal" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
-        :`<td data-pay-cell="${e.id}:${k}" class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`)
+    ?(ed?`<td class="${payCellClass(k,r[k])}"><input type="number" step="any" min="0" inputmode="decimal" data-pay-emp="${e.id}" data-pay-key="${k}" value="${r[k]??''}"></td>`
+        :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`)
     :EDITABLE[k]
     ?`<td><input type="number" step="${k==='pieces'||k==='model'?'1':'any'}" min="0" inputmode="${k==='pieces'||k==='model'?'numeric':'decimal'}" data-pay-input="${e.id}:${k}" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
-    :`<td data-pay-cell="${e.id}:${k}" class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}
+    :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}
     <td><input placeholder="رقم الكشف" data-pay-input="${e.id}:kashf" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" data-pay-input="${e.id}:notes" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap;margin-inline-end:6px"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'':'checked'} ${ed?`data-pay-present="${e.id}"`:`onchange="setTraveling(${e.id},!this.checked)"`}> ${r.traveling?'✈️ مسافر':'مداوم'}</label>${ed
     ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
     :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td></tr>`}).join('')}
@@ -472,7 +474,7 @@ function payTotalsRow(rows){
   const subset={};for(const e of visiblePayEmps(rows))subset[e.id]=rows[e.id];
   const t=monthTotals(subset);
   const travelers=visiblePayEmps(rows).filter(e=>rows[e.id].traveling).length;
-  return `<tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td>${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td><td>✈️ ${travelers} مسافر</td></tr>`;
+  return `<tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td class="${payCellClass(k,t[k]||0)}">${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td><td>✈️ ${travelers} مسافر</td></tr>`;
 }
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
@@ -781,7 +783,7 @@ function pgStatement(){
   <button class="ghost" onclick="stmtColsForm()">🖨 خانات الطباعة</button>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}</div>
   <div class="tblwrap"><table><thead><tr><th>الشهر</th><th>رقم الكشف</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
-  <tbody>${stmtVisibleMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td><td>${esc(r.kashf||'—')}</td>${COLS.map(([k])=>`<td class="${r[k]<0?'neg':''}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
+  <tbody>${stmtVisibleMonths().map(m=>{const r=all[m.key][stmtEmp];return `<tr><td class="name">${m.label}</td><td>${esc(r.kashf||'—')}</td>${COLS.map(([k])=>`<td class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
   <div class="printsheet">${stmtPrintSheet(all)}</div>`;
 }
 
