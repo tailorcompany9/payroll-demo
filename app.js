@@ -25,6 +25,17 @@ function go(p){page=p;search='';editingPayEmp=null;kashfFilter='';renderNav();re
 function isRealEmp(e){return !!(e&&(String(e.dept||'').trim()||String(e.job||'').trim()||String(e.type||'').trim()||+e.salary||+e.rate1||+e.rate2||+e.bank||+e.insurance))}
 function realEmps(){return state.employees.filter(isRealEmp)}
 function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,export:pgExport,audit:pgAudit,settings:pgSettings})[page]()}
+/* شريط تمرير أفقي ثابت باين دايماً أسفل الشاشة، متزامن مع كل جدول عريض */
+function setupHScroll(){document.querySelectorAll('.tblwrap').forEach(w=>{
+  let bar=w.nextElementSibling;
+  if(!bar||!bar.classList.contains('hscroll')){bar=document.createElement('div');bar.className='hscroll';bar.setAttribute('aria-hidden','true');bar.innerHTML='<div></div>';w.after(bar);
+    let lock=false;
+    bar.addEventListener('scroll',()=>{if(lock)return;lock=true;w.scrollLeft=bar.scrollLeft;lock=false});
+    w.addEventListener('scroll',()=>{if(lock)return;lock=true;bar.scrollLeft=w.scrollLeft;lock=false});
+    const upd=()=>{const need=w.scrollWidth>w.clientWidth+2;bar.style.display=need?'':'none';bar.firstChild.style.width=w.scrollWidth+'px';if(Math.abs(bar.scrollLeft-w.scrollLeft)>1)bar.scrollLeft=w.scrollLeft};
+    bar._upd=upd;if(window.ResizeObserver){const ro=new ResizeObserver(upd);ro.observe(w);const t=w.querySelector('table');if(t)ro.observe(t)}}
+  bar._upd&&bar._upd()})}
+const _render0=render;render=function(){_render0();requestAnimationFrame(setupHScroll)};
 
 
 /* ---------- الشهور: الرواتب أوتوماتيك، والتحديد لكشف الحساب بس ---------- */
@@ -376,8 +387,9 @@ const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
 /* الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك: عرض فقط،
    وما تتعدلش غير بعد دوس «تعديل»، وما تتطبقش غير بعد دوس «حفظ» */
 const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
-function visiblePayEmps(rows){return state.employees.filter(e=>{const r=rows[e.id];return isRealEmp(e)
-  &&(!search||e.name.includes(search)||String(r.kashf||'').includes(search))
+const normAr=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
+function visiblePayEmps(rows){const q=normAr(search);return state.employees.filter(e=>{const r=rows[e.id];return isRealEmp(e)
+  &&(!q||normAr(e.name).includes(q)||String(r.kashf||'').includes(q))
   &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))
   &&passColFilters('payroll',e,rows)})}
 function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
@@ -458,7 +470,7 @@ function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];
   $('#main').innerHTML=`
   <div class="toolbar"><select onchange="curMonth=this.value;editingPayEmp=null;kashfFilter='';colFilters.payroll={};pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
-  <input type="search" placeholder="ابحث بالاسم أو رقم الكشف…" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
+  <input type="search" placeholder="🔍 ابحث بالاسم…" aria-label="بحث بالاسم في الرواتب الشهرية" style="flex:1 1 260px;font-size:calc(var(--fs)*1.02);font-weight:600" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
   <select onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
   <button class="ghost" onclick="window.print()">🖨 طباعة</button>${clearAllBtn('payroll')}</div>
   <div id="kashfSummary">${kashfSummary(rows)}</div>
@@ -830,7 +842,7 @@ function translateDom(){
 }
 new MutationObserver(()=>{if(settings().lang==='en')translateDom()}).observe(document.documentElement,{childList:true,subtree:true});
 function applySettings(){
-  const s=settings(),color=s.color||'#0b6b4f',font=s.font||FONTS[0][0],size=s.fontSize||16;
+  const s=settings(),color=s.color||'#0b6b4f',font=s.font||FONTS[0][0],size=s.fontSize||18;
   const root=document.documentElement.style;
   root.setProperty('--brand',color);
   root.setProperty('--font',font);
@@ -855,7 +867,7 @@ function pgSettings(){
   <label>الخط<select onchange="setSetting('font',this.value)">
     ${FONTS.map(([v,l])=>`<option value="${esc(v)}" ${(s.font||FONTS[0][0])===v?'selected':''}>${l}</option>`).join('')}</select></label>
   <label>حجم الخط<select onchange="setSetting('fontSize',+this.value)">
-    ${[14,15,16,17,18,20].map(n=>`<option value="${n}" ${(s.fontSize||16)===n?'selected':''}>${n}</option>`).join('')}</select></label>
+    ${[16,17,18,19,20,22,24].map(n=>`<option value="${n}" ${(s.fontSize||18)===n?'selected':''}>${n}</option>`).join('')}</select></label>
   </form>
   <p style="margin:16px 0 8px;font-weight:700">اللون — اختر لون البرنامج</p>
   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
