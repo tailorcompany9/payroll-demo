@@ -16,7 +16,7 @@ async function init(){
 months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],monthly:{'2026-12':{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15},12:{traveling:true}},'2027-01':{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
   normalizeState(state);curMonth=state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;applySettings();renderNav();render();
 }
-const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['audit','🔍 مراجعة الشيت'],['settings','⚙️ الإعدادات']];
+const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['settings','⚙️ الإعدادات']];
 function renderNav(){const cur=PAGES.find(([k])=>k===page);$('#nav').innerHTML=`<div class="navdrop"><button class="navtoggle" onclick="toggleNav(event)" aria-haspopup="true">☰ ${cur?cur[1]:''} ▾</button><div class="navmenu" id="navMenu">${PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}</div></div>`}
 function toggleNav(e){e.stopPropagation();$('#navMenu')?.classList.toggle('open')}
 document.addEventListener('click',e=>{if(!e.target.closest('.navdrop'))$('#navMenu')?.classList.remove('open')});
@@ -28,7 +28,7 @@ function realEmps(){return state.employees.filter(isRealEmp)}
    ويختفي من كشوف الشهور اللي بعده، وبياناته وحركاته ما تتمسحش */
 function empActiveIn(e,ym){return isRealEmp(e)&&(!e.lastMonth||ym<=e.lastMonth)}
 function realEmpsIn(ym){return state.employees.filter(e=>empActiveIn(e,ym))}
-function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,export:pgExport,audit:pgAudit,settings:pgSettings})[page]()}
+function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,export:pgExport,settings:pgSettings})[page]()}
 /* شريط تمرير أفقي ثابت باين دايماً أسفل الشاشة، متزامن مع كل جدول عريض */
 function setupHScroll(){document.querySelectorAll('.tblwrap').forEach(w=>{
   let bar=w.nextElementSibling;
@@ -798,7 +798,7 @@ const I18N={
 'نسخة تجريبية ببيانات وهمية للتجربة فقط — البرنامج الأصلي على الويندوز ببياناتك الحقيقية':'Demo with fake data for trying only — the real program on Windows has your real data',
 'الموظفون والحركات اليومية والرواتب الشهرية والسلف وكشف الحساب — يعمل بدون إنترنت وبياناتك على جهازك':'Employees, daily movements, monthly payroll, loans and statements — works offline, your data stays on your device',
 'إصدار':'Version','الرئيسية':'Home','الموظفون':'Employees','الحركات اليومية':'Daily Movements','الرواتب الشهرية':'Monthly Payroll',
-'السلف':'Loans','كشف حساب':'Statement','كشف الحساب':'Statement','تصدير إكسيل':'Export Excel','مراجعة الشيت':'Sheet Review','الإعدادات':'Settings',
+'السلف':'Loans','كشف حساب':'Statement','كشف الحساب':'Statement','تصدير إكسيل':'Export Excel','الإعدادات':'Settings',
 'رواتب سنة':'Payroll of','إجمالي سنة':'Total of','إجمالي السنة':'Year total','إجمالي الموظفين':'Total employees','مداوم':'Present','مسافر':'Traveling',
 'المداومون':'Present employees','المسافرون':'Traveling employees','المداومين':'present employees','المسافرين':'traveling employees',
 'لا يوجد موظفون':'No employees','اضغط لعرض أسماء':'Click to show names of','لا توجد رواتب بعد':'No payroll yet',
@@ -841,7 +841,7 @@ const I18N={
 'جارٍ تجهيز الملف':'Preparing the file','تم تنزيل الملف:':'File downloaded:','تم الإلغاء':'Cancelled',
 'في النسخة التجريبية التصدير مقفول، وبيشتغل في برنامج الويندوز ببياناتك الحقيقية.':'Export is locked in the demo; it works in the Windows program with your real data.',
 'حدث خطأ:':'An error occurred:','تم الحفظ':'Saved',
-'دي نسخة تجريبية ببيانات وهمية. البرنامج الأصلي على الويندوز فيه مراجعة شيتك الحقيقي والأخطاء اللي لقيناها وإصلاحها، وتصدير إكسيل طبق الأصل من ملفك.':'This is a demo with fake data. The real Windows program contains the review of your actual sheet, the errors found and fixed, and an identical Excel export.',
+'دي نسخة تجريبية ببيانات وهمية. البرنامج الأصلي على الويندوز فيه تصدير إكسيل طبق الأصل من ملفك.':'This is a demo with fake data. The real Windows program contains an identical Excel export.',
 'جرّب: ضيف حركة يومية، أو عدّل عدد القطع في الرواتب الشهرية، وهتلاقي الحسابات بتتحدث لوحدها.':'Try: add a daily movement, or edit piece counts in Monthly Payroll, and the calculations update by themselves.',
 'اللون':'Color','الخط':'Font','حجم الخط':'Font size','عنوان البرنامج':'Program title','اللغة':'Language','العربية':'Arabic','الإنجليزية':'English',
 'اختر لون البرنامج':'Choose the program color','لون مخصص':'Custom color','رجوع للافتراضي':'Reset to default',
@@ -961,10 +961,4 @@ function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{
   applySettings();save();renderNav();render();
 }).catch(()=>alert(tr('تعذر قراءة الملف')));inp.value=''}
 
-/* ---------- مراجعة الشيت ---------- */
-function pgAudit(){
-  $('#main').innerHTML=`<div class="panel"><h2>🔍 مراجعة الشيت</h2>
-  <p>دي نسخة تجريبية ببيانات وهمية. البرنامج الأصلي على الويندوز فيه مراجعة شيتك الحقيقي والأخطاء اللي لقيناها وإصلاحها، وتصدير إكسيل طبق الأصل من ملفك.</p>
-  <div class="ok">جرّب: ضيف حركة يومية، أو عدّل عدد القطع في الرواتب الشهرية، وهتلاقي الحسابات بتتحدث لوحدها.</div></div>`;
-}
 init();
