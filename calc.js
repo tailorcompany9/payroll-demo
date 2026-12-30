@@ -1,8 +1,8 @@
 // Payroll calculation engine — same rules as the original workbook,
 // with the silent faults fixed (daily movements now reach the months).
 // Monthly payroll is automatic: every month from the start month up to the
-// current month is generated and calculated as soon as that month begins;
-// future months never appear in monthly payroll. The user only chooses
+// current month AND the next month is generated, so the user can work on
+// next month ahead of time. The user only chooses
 // which months show in the employee statement (state.statementMonths).
 const MONTH_NAMES = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const LEGACY_KEYS = { DES:'2026-12', JAN:'2027-01', FEB:'2027-02', MAR:'2027-03', APR:'2027-04', MAY:'2027-05', JUN:'2027-06', JUL:'2027-07', AUG:'2027-08', SEP:'2027-09', OCT:'2027-10', NOV:'2027-11', DES27:'2027-12' };
@@ -13,6 +13,7 @@ const MONTHS = Object.values(LEGACY_KEYS).map(makeMonth);
 function ymIndex(ym){ const [y,m]=ym.split('-').map(Number); return y*12+(m-1); }
 function ymFromIndex(i){ return `${Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`; }
 function currentYm(now){ const d=now instanceof Date?now:new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+function nextYm(now){ return ymFromIndex(ymIndex(currentYm(now))+1); }
 function validYms(list){ return [...new Set((Array.isArray(list)?list:[]).filter(ym=>YM_RE.test(ym)))].sort(); }
 function startYm(state, now){
   const cur=currentYm(now);
@@ -26,13 +27,15 @@ function startYm(state, now){
   return DEFAULT_START<=cur?DEFAULT_START:cur;
 }
 function monthRange(from,to){ const out=[]; for(let i=ymIndex(from);i<=ymIndex(to);i++) out.push(ymFromIndex(i)); return out; }
-// Automatic months for monthly payroll/home/export: start month .. current month.
-function autoMonthKeys(state, now){ return monthRange(startYm(state,now), currentYm(now)); }
+// Automatic months for monthly payroll/export: start month .. current month
+// AND next month (الشهر اللي احنا فيه واللي بعده), so next month can be
+// prepared ahead. Home/statement defaults still stop at the current month.
+function autoMonthKeys(state, now){ return monthRange(startYm(state,now), nextYm(now)); }
 function monthsOf(state, now){ return autoMonthKeys(state,now).map(makeMonth); }
 // Months the user chose for the statement only; defaults to the automatic ones.
 function statementMonthKeys(state, now){
-  const chosen=validYms(state&&state.statementMonths);
-  return chosen.length?chosen:autoMonthKeys(state,now);
+  const chosen=validYms(state&&state.statementMonths).filter(ym=>ym>=startYm(state,now));
+  return chosen.length?chosen:autoMonthKeys(state,now).filter(ym=>ym<=currentYm(now));
 }
 function statementMonthsOf(state, now){ return statementMonthKeys(state,now).map(makeMonth); }
 // Every month that must be calculated: continuous from the earliest needed
@@ -46,8 +49,27 @@ function calcMonthKeys(state, now){
   return monthRange(from, to);
 }
 function normalizeState(state, now){
-  if(!state) return state;
-  state.monthly = state.monthly || {};
+  if(!state||typeof state!=='object') return state;
+  // تنضيف البيانات المستوردة/المسترجعة: عناصر فاسدة أو أرقام تعريف
+  // مش رقمية كانت ممكن تعلّق الصفحات أو تكسر أزرار التعديل والحذف
+  if(!Array.isArray(state.employees))state.employees=[];
+  if(!Array.isArray(state.movements))state.movements=[];
+  const usedIds=new Set();let nextId=1;
+  for(const e of state.employees)if(e&&typeof e==='object'&&isFinite(+e.id))nextId=Math.max(nextId,+e.id+1);
+  state.employees=state.employees.filter(e=>e&&typeof e==='object'&&!Array.isArray(e));
+  for(const e of state.employees){
+    e.id=+e.id;if(!isFinite(e.id)||usedIds.has(e.id))e.id=nextId++;usedIds.add(e.id);
+    for(const k of ['name','dept','job','type'])e[k]=String(e[k]??'');
+    for(const k of ['salary','rate1','rate2','bank','insurance'])e[k]=isFinite(+e[k])?+e[k]:0;
+    if(e.lastMonth&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.lastMonth))delete e.lastMonth;
+  }
+  state.movements=state.movements.filter(m=>m&&typeof m==='object'&&!Array.isArray(m));
+  state.movements.forEach((m,i)=>{
+    m.id=isFinite(+m.id)?+m.id:Date.now()+i;m.empId=+m.empId;
+    m.date=String(m.date||'');m.type=String(m.type||'');m.note=String(m.note||'');
+    m.amount=isFinite(+m.amount)?+m.amount:0;
+  });
+  if(!state.monthly||typeof state.monthly!=='object'||Array.isArray(state.monthly))state.monthly={};
   for(const [oldKey,ym] of Object.entries(LEGACY_KEYS)){
     if(state.monthly[oldKey] && !state.monthly[ym]) state.monthly[ym]=state.monthly[oldKey];
     delete state.monthly[oldKey];
@@ -55,8 +77,8 @@ function normalizeState(state, now){
   if(!Array.isArray(state.history)) state.history = [];
   state.startMonth = startYm(state, now);
   state.months = autoMonthKeys(state, now);
-  const chosen=validYms(state.statementMonths);
-  state.statementMonths = chosen.length?chosen:[...state.months];
+  const chosen=validYms(state.statementMonths).filter(ym=>ym>=state.startMonth);
+  state.statementMonths = chosen.length?chosen:state.months.filter(ym=>ym<=currentYm(now));
   return state;
 }
 const MOVE_TYPES = ['أوفر تايم', 'مكافئات', 'إضافات اخري', 'غياب', 'اقامه', 'سلفه', 'خصومات', 'خصومات اخري', 'ما قبله'];
@@ -112,22 +134,31 @@ function computeAll(state) {
       const insDed = insDoneThisYear ? 0 : n(man.insDed);   // خصم التامين الفعلي
       const insurance = insDoneThisYear ? 0 : insDed > 0 ? Math.max(insBase - insDed, 0) : insBase;
       const insDeductedYear = insDoneThisYear || insDed > 0;
-      // مديونية السفر: مبلغ البنك في شهر المسافر مديونية عليه، تتخصم مرة
-      // واحدة من أول راتب بعد الرجوع، والباقي يترحّل ظاهراً لو الراتب ما كفاش
+      // مديونية السفر: الراتب بينزل في البنك عادي أثناء السفر، لكنه مش
+      // راتب مستحق عن شغل. عند تسجيل الموظف مسافراً السيستم يسأل: أبدأ
+      // أحسب له مديونية من أي شهر؟ (travelDebtFrom) ولا تُحسب مديونية إلا
+      // من الشهر المختار فصاعداً أثناء سفره؛ مسافر قديم من غير شهر بداية
+      // مختار لا تُحسب له مديونية رجعية. وتتخصم مرة واحدة من أول راتب
+      // بعد الرجوع (من البنك الأول وبعدين من باقي ما له). لو أول راتب ما
+      // كفاش، يتخصم المتاح والباقي يفضل مديونية ظاهرة تتخصم من اللي بعده.
+      const travelDebtFrom = Object.prototype.hasOwnProperty.call(man,'travelDebtFrom')
+        ? (YM_RE.test(man.travelDebtFrom||'') ? man.travelDebtFrom : null)
+        : (p ? p.travelDebtFrom : null);
       const travelDebtPrev = p ? n(p.travelDebt) : 0;
-      const travelDebtAdd = traveling ? Math.max(bankGross, 0) : 0;
+      const travelDebtAdd = traveling && travelDebtFrom && month.key >= travelDebtFrom
+        ? Math.max(bankGross, 0) : 0;
       const netSalary = totalDue - deduct - insDed;
       const travelDed = !traveling && travelDebtPrev > 0
         ? Math.min(travelDebtPrev, Math.max(netSalary, 0)) : 0;
       const travelDebt = travelDebtPrev + travelDebtAdd - travelDed;
-      const bank = bankGross - Math.min(Math.max(bankGross, 0), travelDed);
+      const bank = bankGross - Math.min(Math.max(bankGross, 0), travelDed); // بنك فعلي بعد خصم مديونية السفر
       const cash = netSalary - bankGross - Math.max(travelDed - Math.max(bankGross, 0), 0); // باقي ما له
       const remaining = totalOwed - deduct;             // متبقي عليه
       rows[emp.id] = {
         empId: emp.id, name: emp.name, salary, rate1, rate2, pieces, model,
         overtime, bonus, otherAdd, absenceDays, absenceDed, totalDue,
         residence, loan, deductions, otherDed, prevBalance, totalOwed,
-        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, bankGross, travelDebtAdd, travelDed, travelDebt, cash, remaining, kashf, traveling, notes: man.notes || '',
+        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, bankGross, travelDebtFrom, travelDebtAdd, travelDed, travelDebt, cash, remaining, kashf, traveling, notes: man.notes || '',
       };
     }
     result[month.key] = rows;
@@ -138,9 +169,11 @@ function computeAll(state) {
 }
 function monthTotals(rows) {
   const t = {};
-  for (const r of Object.values(rows || {}))
+  for (const r of Object.values(rows || {})) {
+    if (r.traveling) continue; // المسافر ما يتجمعش في المجاميع
     for (const k of Object.keys(r))
-      if (typeof r[k] === 'number' && isFinite(r[k])) t[k] = (t[k] || 0) + r[k];
+      if (typeof r[k] === 'number' && isFinite(r[k]) && r[k] > 0) t[k] = (t[k] || 0) + r[k]; // السالب ما يتجمعش
+  }
   return t;
 }
-if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, makeMonth, normalizeState, LEGACY_KEYS };
+if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, LEGACY_KEYS };
