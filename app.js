@@ -14,7 +14,7 @@ async function init(){
 {id:5,date:'2027-01-08',empId:1,type:'خصومات',amount:10,note:'تجريبي'},
 {id:6,date:'2027-01-20',empId:12,type:'أوفر تايم',amount:40,note:'تجريبي'}],
 months:['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],monthly:{'2026-12':{2:{pieces:40,model:10,deduct:20,notes:'تجريبي'},4:{pieces:60,model:12},8:{pieces:55,model:8,deduct:15},12:{traveling:true}},'2027-01':{2:{pieces:35,model:9,deduct:30}}}};localStorage.setItem('payroll-demo-v1',JSON.stringify(state));}
-  normalizeState(state);curMonth=state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;applySettings();renderNav();render();
+  normalizeState(state);curMonth=state.months.includes(currentYm())?currentYm():state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;applySettings();renderNav();render();
 }
 const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['export','📥 تصدير إكسيل'],['settings','⚙️ الإعدادات']];
 function renderNav(){const cur=PAGES.find(([k])=>k===page);$('#nav').innerHTML=`<div class="navdrop"><button class="navtoggle" onclick="toggleNav(event)" aria-haspopup="true">☰ ${cur?cur[1]:''} ▾</button><div class="navmenu" id="navMenu">${PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}</div></div>`}
@@ -108,7 +108,7 @@ function homeYearStats(all){
       const key=`${y}-${String(m).padStart(2,'0')}`;
       const label=makeMonth(key).label;
       const monthName=label.replace(/ \d{4}$/,'');
-      if(!autoKeys.has(key)){
+      if(!autoKeys.has(key)||key>currentYm()){
         stats.push({key,label,monthName,active:false,present:null,travelers:null,total:null,salaries:null,bank:null,cash:null,remaining:null});
         continue;
       }
@@ -429,7 +429,7 @@ function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];co
     :EDITABLE[k]
     ?`<td><input type="number" step="${k==='pieces'||k==='model'?'1':'any'}" min="0" inputmode="${k==='pieces'||k==='model'?'numeric':'decimal'}" data-pay-input="${e.id}:${k}" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
     :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}
-    <td><input placeholder="رقم الكشف" data-pay-input="${e.id}:kashf" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" data-pay-input="${e.id}:notes" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap;margin-inline-end:6px"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'':'checked'} ${ed?`data-pay-present="${e.id}"`:`onchange="setTraveling(${e.id},!this.checked)"`}> ${r.traveling?'✈️ مسافر':'مداوم'}</label>${ed
+    <td><input placeholder="رقم الكشف" data-pay-input="${e.id}:kashf" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" data-pay-input="${e.id}:notes" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap;margin-inline-end:6px"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'':'checked'} ${ed?`data-pay-present="${e.id}"`:`onchange="setTraveling(${e.id},!this.checked)"`}> ${r.traveling?'✈️ مسافر':'مداوم'}</label>${r.traveling?`<button class="ghost" style="padding:4px 8px;margin-inline-end:6px" title="تعديل شهر بداية حساب مديونية السفر" onclick="editTravelDebtFrom(${e.id})">${r.travelDebtFrom?'مديونية من '+makeMonth(r.travelDebtFrom).label:'حدد شهر المديونية'}</button>`:''}${ed
     ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
     :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td></tr>`}).join('')}
 function startPayEdit(id){editingPayEmp=id;updatePayRows();const i=document.querySelector(`input[data-pay-emp="${id}"]`);if(i){i.focus();i.select()}}
@@ -541,12 +541,72 @@ function setMonthly(empId,key,val){
 }
 
 
-/* علامة المداوم: الكل معلّم مداوم، وشيل العلامة يخليه مسافر من الشهر ده ويكمل في اللي بعده لحد ما ترجع العلامة يدوياً */
+/* علامة المداوم: الكل معلّم مداوم، وشيل العلامة يخليه مسافر من الشهر ده ويكمل في اللي بعده لحد ما ترجع العلامة يدوياً.
+   عند تسجيله مسافراً السيستم يسأل: أبدأ أحسب له مديونية من أي شهر؟ ولا تُحسب مديونية إلا من الشهر المختار. */
+let pendingTravelFrom={},travelFromCb=null,travelFromCancel=null;
+function askTravelDebtFrom(empId,def,cb,onCancel){
+  const emp=state.employees.find(e=>e.id===empId);
+  travelFromCb=cb;travelFromCancel=onCancel||null;
+  const dlg=$('#dlg');
+  dlg.innerHTML=`<h2 style="margin:0 0 8px">✈️ تسجيل مسافر — ${esc(emp?emp.name:'')}</h2>
+  <p style="margin:0 0 12px;line-height:1.8">أبدأ أحسب له مديونية السفر من أي شهر؟<br>راتبه هينزل في البنك عادي، ومبلغ البنك من الشهر اللي تختاره هيتحسب مديونية عليه تتخصم مرة واحدة من أول راتب بعد رجوعه.</p>
+  <label style="display:block;margin-bottom:14px">شهر بداية حساب المديونية
+  <select id="travelFromSel" style="display:block;width:100%;margin-top:6px;padding:11px;font-size:calc(var(--fs)*1.02);font-weight:700">${months().map(m=>`<option value="${m.key}" ${m.key===(def||curMonth)?'selected':''}>${m.label}</option>`).join('')}</select></label>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="act" type="button" onclick="confirmTravelFrom()">تأكيد</button>
+    <button class="ghost" type="button" onclick="cancelTravelFrom()">إلغاء</button>
+  </div>`;
+  dlg.showModal();
+}
+function confirmTravelFrom(){
+  const v=document.querySelector('#travelFromSel')?.value||curMonth;
+  $('#dlg').close();
+  const cb=travelFromCb;travelFromCb=null;travelFromCancel=null;
+  if(cb)cb(v);
+}
+function cancelTravelFrom(){
+  $('#dlg').close();
+  const c=travelFromCancel;travelFromCb=null;travelFromCancel=null;
+  if(c)c();
+}
+/* أول شهر في رحلة السفر الحالية (آخر مرة اتحول فيها من مداوم لمسافر) */
+function travelTripStart(empId){
+  const all=computeAll(state);let start=null,was=false;
+  for(const m of months()){const t=!!(all[m.key]||{})[empId]?.traveling;
+    if(t&&!was)start=m.key;was=t;}
+  return start||curMonth;
+}
+/* تعديل شهر بداية المديونية لاحقاً لو اتختار غلط، ويعيد الحساب من الشهر الجديد */
+function editTravelDebtFrom(empId){
+  const row=(computeAll(state)[curMonth]||{})[empId]||{};
+  askTravelDebtFrom(empId,row.travelDebtFrom||curMonth,from=>{
+    const start=travelTripStart(empId);
+    state.monthly[start]=state.monthly[start]||{};
+    state.monthly[start][empId]=state.monthly[start][empId]||{};
+    state.monthly[start][empId].travelDebtFrom=from;
+    logEdit(empId,`تعديل شهر بداية حساب مديونية السفر إلى ${makeMonth(from).label}`);
+    save();
+    if(page==='statement')pgStatement();else updatePayRows();
+    toast('مديونية السفر تُحسب من '+makeMonth(from).label+' ✓');
+  });
+}
 function setTraveling(empId,checked){
+  if(checked){
+    askTravelDebtFrom(empId,curMonth,from=>{
+      state.monthly[curMonth]=state.monthly[curMonth]||{};
+      state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
+      state.monthly[curMonth][empId].traveling=true;
+      state.monthly[curMonth][empId].travelDebtFrom=from;
+      logEdit(empId,`تعليم الموظف مسافراً (إلغاء علامة المداوم) من ${makeMonth(curMonth).label}، ومديونية السفر تُحسب من ${makeMonth(from).label}`);
+      save();updatePayRows();
+    },()=>updatePayRows());
+    return;
+  }
   state.monthly[curMonth]=state.monthly[curMonth]||{};
   state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
-  state.monthly[curMonth][empId].traveling=!!checked;
-  logEdit(empId,checked?`تعليم الموظف مسافراً (إلغاء علامة المداوم) من ${makeMonth(curMonth).label}`:`تعليم الموظف مداوماً من ${makeMonth(curMonth).label}`);
+  state.monthly[curMonth][empId].traveling=false;
+  state.monthly[curMonth][empId].travelDebtFrom=null;
+  logEdit(empId,`تعليم الموظف مداوماً من ${makeMonth(curMonth).label}`);
   save();updatePayRows();
 }
 
