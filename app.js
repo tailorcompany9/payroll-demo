@@ -411,13 +411,13 @@ function saveMove(ev,id){ev.preventDefault();const d=Object.fromEntries(new Form
 function delMove(id){const m=state.movements.find(m=>m.id===id);if(m&&confirm(tr('حذف الحركة؟'))){logEdit(m.empId,`حذف حركة ${m.type} بمبلغ ${fmt(m.amount)} بتاريخ ${m.date}`);state.movements=state.movements.filter(m=>m.id!==id);save();if(page==='statement')pgStatement();else pgMovements()}}
 
 /* ---------- الرواتب الشهرية ---------- */
-const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['cash','باقي ما له'],['remaining','متبقي عليه']];
+const COLS=[['salary','الراتب الأساسي'],['rate1','العمولة'],['rate2','عمولة الموديل'],['pieces','عدد القطع'],['model','الموديل'],['overtime','أوفر تايم'],['bonus','مكافئات'],['otherAdd','إضافات أخرى'],['absenceDays','أيام الغياب'],['absenceDed','خصم الغياب'],['totalDue','إجمالي ما له'],['residence','إقامة'],['loan','سلفة'],['deductions','خصومات'],['otherDed','خصومات أخرى'],['prevBalance','ما قبله'],['totalOwed','إجمالي ما عليه'],['deduct','يخصم'],['insurance','التأمين'],['insDed','خصم التأمين'],['bank','بنك'],['travelDed','خصم مديونية سفر'],['cash','باقي ما له'],['travelDebt','مديونية سفر متبقية'],['remaining','متبقي عليه']];
 const EDITABLE={pieces:1,model:1,deduct:1,insDed:1};
 /* الراتب الأساسي والعمولة وعمولة الموديل والتأمين والبنك: عرض فقط،
    وما تتعدلش غير بعد دوس «تعديل»، وما تتطبقش غير بعد دوس «حفظ» */
 const GUARDED={salary:1,rate1:1,rate2:1,insurance:1,bank:1};
 /* تعليم الخانات: كل خانة «باقي ما له» بلون مختلف، و«متبقي عليه» كلها أحمر فاتح، وإجمالي ما عليه أحمر واضح والتأمين أزرق لو فيه قيمة */
-const payCellClass=(k,v)=>[v<0?'neg':'',k==='cash'?'cash-due':'',k==='totalOwed'&&v>0?'owed':'',k==='remaining'?'owed-remaining':'',k==='insurance'&&v>0?'insurance':''].filter(Boolean).join(' ');
+const payCellClass=(k,v)=>[v<0?'neg':'',k==='cash'?'cash-due':'',k==='totalOwed'&&v>0?'owed':'',(k==='remaining'||k==='travelDebt')&&v>0?'owed-remaining':'',k==='insurance'&&v>0?'insurance':''].filter(Boolean).join(' ');
 const normAr=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
 function visiblePayEmps(rows){const q=normAr(search);return state.employees.filter(e=>{const r=rows[e.id];return empActiveIn(e,curMonth)
   &&(!q||normAr(e.name).includes(q)||String(r.kashf||'').includes(q))
@@ -442,8 +442,9 @@ function savePayEdit(empId){
   let changed=0;
   for(const inp of inputs){const k=inp.dataset.payKey;const v=parseFloat(inp.value)||0;
     if(v<0){alert(tr('المبالغ لا تكون بالسالب'));return}
-    if(String(oldRow[k]??'')!==String(v)){state.monthly[curMonth][empId][k]=v;changed++;
-      logEdit(empId,`تعديل ${MONTHLY_LABELS[k]||k} في ${makeMonth(curMonth).label}: من ${fmt(oldRow[k])} إلى ${fmt(v)}`);}}
+    const oldCmp=k==='bank'?(oldRow.bankGross??oldRow.bank):oldRow[k];
+      if(String(oldCmp??'')!==String(v)){state.monthly[curMonth][empId][k]=v;changed++;
+      logEdit(empId,`تعديل ${MONTHLY_LABELS[k]||k} في ${makeMonth(curMonth).label}: من ${fmt(oldCmp)} إلى ${fmt(v)}`);}}
   const presentBox=document.querySelector(`input[data-pay-present="${empId}"]`);
   if(presentBox&&!!oldRow.traveling===presentBox.checked){
     state.monthly[curMonth][empId].traveling=!presentBox.checked;changed++;
@@ -493,9 +494,9 @@ function printSheet(rows){
     :kashfs.length===1?`كشف رقم ${esc(kashfs[0])}`
     :kashfs.length>1?`كشوف رقم ${kashfs.map(esc).join('، ')}`:'بدون كشف';
   return `<h2>رواتب شهر ${curMonthObj().label} ${kashfTop}</h2>
-  <table class="printtable payrollprint"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
-  <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td class="pcash ${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="7">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
-  <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td class="pcash">${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
+  <table class="printtable payrollprint"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th>خصم مديونية سفر</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
+  <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td>${fmt(r.travelDed||0)}</td><td class="pcash ${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="8">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
+  <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td>${fmt(t.travelDed||0)}</td><td class="pcash">${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
 }
 function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];
@@ -822,7 +823,7 @@ const I18N={
 'فلتر':'Filter','مسح كل الفلاتر':'Clear all filters','تحديد الكل':'Select all','إلغاء الكل':'Clear all','لا توجد قيم':'No values','تطبيق':'Apply','مسح الفلتر':'Clear filter',
 'إجمالي ما له':'Total due','يخصم':'Deduct','خصم التأمين':'Insurance deduction','باقي ما له':'Remaining due','إجمالي ما عليه':'Total owed','متبقي عليه':'Remaining owed',
 'رقم الكشف':'Statement no.','ملاحظات':'Notes','بدون كشف':'No statement','كل الكشوف':'All statements','كشوف رقم':'Statements','كشف رقم':'Statement','كشف':'Statement',
-'مجاميع الكشوف':'Statement totals','عدد الموظفين':'Employees','المجموع (باقي ما له + بنك)':'Total (remaining due + bank)','بنك':'Bank',
+'مجاميع الكشوف':'Statement totals','عدد الموظفين':'Employees','المجموع (باقي ما له + بنك)':'Total (remaining due + bank)','بنك':'Bank','خصم مديونية سفر':'Travel debt deduction','مديونية سفر متبقية':'Travel debt remaining',
 'رواتب شهر':'Payroll of','لا يوجد موظفون في الفلتر الحالي':'No employees in the current filter','فلتر مداوم / مسافر':'Present / traveling filter','مداوم / مسافر':'Present / traveling',
 'ما فيش تغيير يتحفظ':'No change to save','طباعة':'Print','الإجمالي':'Total','الاسم':'Name','د.ك':'KWD','تجريبي':'Demo','موظف':'employee','شهر':'month',
 'السلفة وإجمالي ما له بالشهر':'Loan & total due by month','السلفة وإجمالي ما له':'Loan & total due','السلفة اللي عليه':'Outstanding loan',

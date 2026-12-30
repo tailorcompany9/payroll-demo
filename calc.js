@@ -86,7 +86,7 @@ function computeAll(state) {
       const salary = man.salary != null ? n(man.salary) : p ? p.salary : n(emp.salary);
       const rate1 = man.rate1 != null ? n(man.rate1) : p ? p.rate1 : n(emp.rate1);
       const rate2 = man.rate2 != null ? n(man.rate2) : p ? p.rate2 : n(emp.rate2);
-      const bank = man.bank != null ? n(man.bank) : p ? p.bank : n(emp.bank);
+      const bankGross = man.bank != null ? n(man.bank) : p ? n(p.bankGross ?? p.bank) : n(emp.bank);
       // رقم الكشف: يتسجل قدام الموظف في الشهر، ويكمل معاه في الشهور اللي بعدها لحد ما يتغير
       const kashf = man.kashf != null ? String(man.kashf) : p ? String(p.kashf||'') : '';
       // علامة المسافر: تتعلّم في شهر وتكمل في الشهور اللي بعده لحد ما تتشال يدوياً
@@ -112,13 +112,22 @@ function computeAll(state) {
       const insDed = insDoneThisYear ? 0 : n(man.insDed);   // خصم التامين الفعلي
       const insurance = insDoneThisYear ? 0 : insDed > 0 ? Math.max(insBase - insDed, 0) : insBase;
       const insDeductedYear = insDoneThisYear || insDed > 0;
-      const cash = totalDue - deduct - insDed - bank;   // باقي ما له
+      // مديونية السفر: مبلغ البنك في شهر المسافر مديونية عليه، تتخصم مرة
+      // واحدة من أول راتب بعد الرجوع، والباقي يترحّل ظاهراً لو الراتب ما كفاش
+      const travelDebtPrev = p ? n(p.travelDebt) : 0;
+      const travelDebtAdd = traveling ? Math.max(bankGross, 0) : 0;
+      const netSalary = totalDue - deduct - insDed;
+      const travelDed = !traveling && travelDebtPrev > 0
+        ? Math.min(travelDebtPrev, Math.max(netSalary, 0)) : 0;
+      const travelDebt = travelDebtPrev + travelDebtAdd - travelDed;
+      const bank = bankGross - Math.min(Math.max(bankGross, 0), travelDed);
+      const cash = netSalary - bankGross - Math.max(travelDed - Math.max(bankGross, 0), 0); // باقي ما له
       const remaining = totalOwed - deduct;             // متبقي عليه
       rows[emp.id] = {
         empId: emp.id, name: emp.name, salary, rate1, rate2, pieces, model,
         overtime, bonus, otherAdd, absenceDays, absenceDed, totalDue,
         residence, loan, deductions, otherDed, prevBalance, totalOwed,
-        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, cash, remaining, kashf, traveling, notes: man.notes || '',
+        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, bankGross, travelDebtAdd, travelDed, travelDebt, cash, remaining, kashf, traveling, notes: man.notes || '',
       };
     }
     result[month.key] = rows;
