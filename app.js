@@ -12,11 +12,11 @@ if(window.payrollAPI&&window.payrollAPI.mode)PAYROLL_CFG.mode=window.payrollAPI.
 const PAYROLL_SITE=(PAYROLL_CFG.siteUrl||'https://tailor-payroll-system.vercel.app').replace(/\/$/,'');
 const PAYROLL_API=(PAYROLL_CFG.apiBase||PAYROLL_SITE).replace(/\/$/,'');
 const PAYROLL_WEB='https://tailor-payroll-system.vercel.app/';
-const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v51/Payroll-Windows-Fixed-Setup-v51.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v51/Payroll-Mobile-Fixed-v51.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v51/Payroll-Flash-Portable-v51.zip'};
+const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v52/Payroll-Windows-Fixed-Setup-v52.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v52/Payroll-Mobile-Fixed-v52.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v52/Payroll-Flash-Portable-v52.zip'};
 function payrollDownloadButtons(){return `<div style="display:grid;gap:10px;margin:14px 0">
-<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 51 — يتثبت على سطح المكتب</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 51</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 51</a></div>`}
+<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 52 — يتثبت على سطح المكتب</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 52</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 52</a></div>`}
 function payrollSessionHeaders(){const t=localStorage.getItem('payroll-token');return t?{Authorization:'Bearer '+t}:{}}
 function payrollStateHeaders(){const t=PAYROLL_CFG.mode==='web'?(localStorage.getItem('payroll-token')||localStorage.getItem('payroll-sync-token')):(localStorage.getItem('payroll-sync-token')||localStorage.getItem('payroll-token'));return t?{Authorization:'Bearer '+t}:{}}
 function payrollAuthHeaders(){return payrollStateHeaders()}
@@ -36,7 +36,7 @@ function payrollBar(){
   if(PAYROLL_CFG.mode==='demo'){
     const bar=document.createElement('div');bar.id='payrollBar';
     bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#fff8e1;border-bottom:1px solid var(--line);font-size:14px;font-weight:800';
-    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 50، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
+    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 52، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
     document.querySelector('header')?.after(bar);return;
   }
   const bar=document.createElement('div');bar.id='payrollBar';
@@ -1036,7 +1036,7 @@ const payCellClass=(k,v)=>[v<0?'neg':'',k==='cash'?'cash-due':'',k==='totalOwed'
 const normAr=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
 function visiblePayEmps(rows){const q=normAr(search);return state.employees.filter(e=>{const r=rows[e.id];return empActiveIn(e,curMonth)
   &&(!q||normAr(e.name).includes(q)||String(r.kashf||'').includes(q))
-  &&(!kashfFilter||(kashfFilter==='__none'?!r.kashf:String(r.kashf)===kashfFilter))
+  &&(!kashfFilter||(kashfFilter==='__none'?!String(r.kashf||'').trim():String(r.kashf||'').trim()===kashfFilter))
   &&passColFilters('payroll',e,rows)})}
 function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
     ?(ed?`<td class="${payCellClass(k,r[k])}"><input type="number" step="any" min="0" inputmode="decimal" data-pay-emp="${e.id}" data-pay-key="${k}" value="${k==='insurance'?(r.insBase??''):k==='bank'?(r.bankGross??r.bank??''):(r[k]??'')}"></td>`
@@ -1087,7 +1087,7 @@ function kashfSummary(rows){
   <tbody>${keys.map(k=>{const g=groups[k];return `<tr><td class="name">${k==='__none'?'بدون كشف':esc(k)}</td><td>${g.count}</td><td class="cash-due">${fmt(g.cash)}</td><td>${fmt(g.bank)}</td><td><b>${fmt(g.cash+g.bank)}</b></td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function kashfOptions(rows){
-  const vals=[...new Set(realEmpsIn(curMonth).map(e=>String(rows[e.id].kashf||'')).filter(Boolean))]
+  const vals=[...new Set(realEmpsIn(curMonth).map(e=>String(rows[e.id]?.kashf||'').trim()).filter(Boolean))]
     .sort((a,b)=>(parseFloat(a)-parseFloat(b))||String(a).localeCompare(String(b)));
   return `<option value="">كل الكشوف</option>${vals.map(v=>`<option value="${esc(v)}" ${kashfFilter===v?'selected':''}>كشف ${esc(v)}</option>`).join('')}<option value="__none" ${kashfFilter==='__none'?'selected':''}>بدون كشف</option>`;
 }
@@ -1099,6 +1099,7 @@ function payTotalsRow(rows){
 }
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
+  const ks=$('#kashfSelect');if(ks){const cur=kashfFilter;ks.innerHTML=kashfOptions(rows);ks.value=[...ks.options].some(o=>o.value===cur)?cur:'';if(ks.value!==cur)kashfFilter=ks.value}
   const f=$('#payTotals');if(f)f.innerHTML=payTotalsRow(rows);
   const sm=$('#kashfSummary');if(sm)sm.innerHTML=kashfSummary(rows);
   const ps=$('#printSheet');if(ps)ps.innerHTML=printSheet(rows);}
@@ -1114,7 +1115,7 @@ function printSheet(rows){
     :kashfs.length===1?`كشف رقم ${esc(kashfs[0])}`
     :kashfs.length>1?`كشوف رقم ${kashfs.map(esc).join('، ')}`:'بدون كشف';
   return `<h2>رواتب شهر ${curMonthObj().label} ${kashfTop}</h2>
-  <table class="printtable payrollprint"><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>مديونية سفر</th><th>إجمالي ما عليه</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
+  <table class="printtable payrollprint"><colgroup><col style="width:20%"><col style="width:11%"><col style="width:10%"><col style="width:11%"><col style="width:9%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:9%"></colgroup><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>مديونية سفر</th><th>إجمالي ما عليه</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
   <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td>${fmt(r.travelDebt||0)}</td><td>${fmt(r.totalOwed||0)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td class="pcash ${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="9">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
   <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.travelDebt||0)}</td><td>${fmt(t.totalOwed||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td class="pcash">${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
 }
@@ -1124,8 +1125,8 @@ function pgPayroll(){
   <div id="kashfSummary">${kashfSummary(rows)}</div>
   <div class="toolbar paytoolbar"><select onchange="curMonth=this.value;editingPayEmp=null;kashfFilter='';colFilters.payroll={};pgPayroll()">${months().map(m=>`<option value="${m.key}" ${curMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
   <input type="search" placeholder="🔍 ابحث بالاسم…" aria-label="بحث بالاسم في الرواتب الشهرية" style="flex:1 1 260px;font-size:calc(var(--fs)*1.02);font-weight:600" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
-  <select onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
-  <button class="ghost" onclick="window.print()">🖨 طباعة</button>${clearAllBtn('payroll')}</div>
+  <select id="kashfSelect" aria-label="تصفية برقم الكشف" onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
+  <button class="ghost" onclick="payrollPrintPreview()">🖨 طباعة</button>${clearAllBtn('payroll')}</div>
   <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${COLS.map(c=>fbtn('payroll',c[0],c[1])).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل <button type="button" class="fbtn${colFilters.payroll.traveling?' on':''}" title="فلتر مداوم / مسافر" onclick="openColFilter('payroll','traveling','مداوم / مسافر')">▼</button></th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
   <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>
@@ -1333,7 +1334,7 @@ function loanSummaryPrint(mode){
 function printLoans(mode){
   const p=document.querySelector('.printsheet');
   if(p)p.innerHTML=loanSummaryPrint(mode);
-  window.print();
+  payrollPrintPreview();
 }
 function updateLoanMonthRows(){
   const b=$('#loanMonthRows');if(b)b.innerHTML=loanMonthRowsHtml();
@@ -1346,7 +1347,7 @@ function pgLoans(){
     $('#main').innerHTML=`${loanTabsHtml()}
     <div class="toolbar"><select onchange="loanMonth=this.value;pgLoans()">${months().map(m=>`<option value="${m.key}" ${loanMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
     <input placeholder="ابحث بالاسم…" value="${esc(search)}" oninput="search=this.value;updateLoanMonthRows()">
-    <button class="ghost" onclick="window.print()">🖨 طباعة</button></div>
+    <button class="ghost" onclick="payrollPrintPreview()">🖨 طباعة</button></div>
     <div class="tblwrap"><table><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>السلفة اللي عليه</th><th>يخصم</th></tr></thead>
     <tbody id="loanMonthRows">${loanMonthRowsHtml()}</tbody>
     <tfoot id="loanMonthTotals">${loanMonthTotalsHtml()}</tfoot></table></div>
@@ -1470,7 +1471,7 @@ function pgStatement(){
       <input list="empListStmtMoves" placeholder="كل الموظفين — ابحث بالاسم…" autocomplete="off" value="${stmtMoveEmp?esc(state.employees.find(e=>e.id===+stmtMoveEmp)?.name||''):''}" oninput="stmtMoveEmpSearch(this.value)">${empDatalist('empListStmtMoves')}
       <select onchange="stmtMoveMonth=this.value;pgStatement()"><option value="">كل الشهور</option>${stmtMoveMonths().map(m=>`<option value="${m.key}" ${stmtMoveMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
       <button class="act" onclick="moveForm()">➕ حركة جديدة</button>
-      <button class="ghost" onclick="window.print()">🖨 طباعة</button>
+      <button class="ghost" onclick="payrollPrintPreview()">🖨 طباعة</button>
       <span id="stmtMovesCount">${stmtMovesList().length} حركة</span></div>
     <div class="tblwrap"><table><thead><tr><th>التاريخ</th><th>اسم الموظف</th><th>الحركة</th><th>المبلغ / الأيام</th><th>بيان</th><th></th></tr></thead>
     <tbody id="stmtMovesBody">${stmtMovesRows()}</tbody></table></div>
@@ -1480,7 +1481,7 @@ function pgStatement(){
   $('#main').innerHTML=`${tabs}
   <div class="toolbar"><input list="empListStmt" placeholder="ابحث باسم الموظف…" autocomplete="off" value="${esc(state.employees.find(e=>e.id===stmtEmp)?.name||'')}" oninput="stmtEmpSearch(this.value)" onchange="stmtEmpSearch(this.value)">${empDatalist('empListStmt')}
   <button class="ghost" onclick="stmtColsForm()">🖨 خانات الطباعة</button>
-  <button class="ghost" onclick="window.print()">🖨 طباعة</button>${monthsBtn()}</div>
+  <button class="ghost" onclick="payrollPrintPreview()">🖨 طباعة</button>${monthsBtn()}</div>
   ${(()=>{const r=all[curMonth]?.[stmtEmp]||{};return r.traveling||r.travelDebtFrom?`<div class="panel" style="padding:10px 14px;margin-bottom:10px">✈️ ${r.traveling?'مسافر حالياً':'كان مسافراً'} — ${r.travelDebtFrom?'مديونية السفر تُحسب من شهر <b>'+makeMonth(r.travelDebtFrom).label+'</b>':'لسه ما اتحددش شهر بداية حساب مديونية السفر'}${r.traveling?` <button class="ghost" style="padding:4px 10px" onclick="editTravelDebtFrom(${stmtEmp})">تعديل شهر بداية المديونية</button>`:''}</div>`:''})()}
   <div class="tblwrap"><table><thead><tr><th>الشهر</th><th>رقم الكشف</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
   <tbody>${stmtEmp==null?`<tr><td colspan="${COLS.length+2}">لا يوجد موظفون بعد — ضيف موظف أو استورد إكسيل من صفحة الموظفين</td></tr>`:stmtVisibleMonths().map(m=>{const r=all[m.key]?.[stmtEmp]||{};return `<tr><td class="name">${m.label}</td><td>${esc(r.kashf||'—')}</td>${COLS.map(([k])=>`<td class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
@@ -1662,7 +1663,7 @@ function pgReports(){
     <select onchange="repMonth=this.value;pgReports()">${months().map(m=>`<option value="${m.key}" ${repMonth===m.key?'selected':''}>${m.label}</option>`).join('')}</select>
     <select onchange="repDept=this.value;pgReports()"><option value="">كل الأقسام</option>${depts.map(d=>`<option value="${esc(d)}" ${repDept===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
     <select onchange="repKashf=this.value;pgReports()"><option value="">كل الكشوف</option>${kashfs.map(k=>`<option value="${esc(k)}" ${repKashf===k?'selected':''}>كشف ${esc(k)}</option>`).join('')}<option value="__none" ${repKashf==='__none'?'selected':''}>بدون كشف</option></select>
-    <button class="ghost" onclick="window.print()">🖨 طباعة التقارير</button>
+    <button class="ghost" onclick="payrollPrintPreview()">🖨 طباعة التقارير</button>
     <button class="act" onclick="exportReports()">📥 تنزيل التقارير إكسيل</button>
   </div>
   <div id="repMsg"></div>
@@ -1790,5 +1791,177 @@ function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{
   data.resetEpoch=Math.max(Number(state?.resetEpoch||0),Number(data.resetEpoch||0));state=normalizeState(data);curMonth=state.months.includes(currentYm())?currentYm():state.months[state.months.length-1];stmtEmp=realEmps()[0]?.id;
   applySettings();save();renderNav();render();
 }).catch(()=>alert(tr('تعذر قراءة الملف')));inp.value=''}
+
+/* ===== معاينة الطباعة داخل البرنامج =====
+   نافذة طباعة الويندوز في برنامج سطح المكتب لا تعرض معاينة أصلاً
+   («This app doesn't support print preview»)، فالمعاينة هنا بالعربية
+   داخل البرنامج نفسه: تشوف اللي هيتطبع بالحرف، وبعدين «طباعة الآن»
+   تولّد PDF وتفتحه للطباعة منه، أو «حفظ PDF» تحفظه في التنزيلات. */
+const PRINT_CSS=`
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#000;font-family:'Segoe UI',Tahoma,Arial,sans-serif}
+.printsheet{display:block;color:#000;padding:6mm}
+.printsheet h2{text-align:center;color:#000;margin:0 0 12px;font-size:28px;font-weight:900;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.printkashf{text-align:center;font-size:32px;font-weight:900;color:#000;background:#e3e3e3;border:3px solid #000;border-radius:12px;padding:10px 18px;margin:0 auto 14px;width:fit-content;max-width:100%}
+table.printtable{table-layout:fixed;max-width:100%;border-collapse:collapse;font-size:17px;font-weight:900;color:#000;white-space:normal;line-height:1.35;width:100%;word-break:normal;overflow-wrap:normal}
+table.printtable th{background:#333;color:#fff;font-size:17px;font-weight:900;border:2px solid #000;padding:9px 6px;text-align:center;word-break:normal;overflow-wrap:normal;line-height:1.3}
+table.printtable td{font-weight:900;border:1.8px solid #555;padding:8px 6px;background:#fff;text-align:center;white-space:nowrap;word-break:normal;overflow-wrap:normal}
+table.printtable tbody tr:nth-child(even) td{background:#f0f0f0}
+table.printtable td.pname{background:#dedede!important;font-weight:900;color:#000;text-align:start;white-space:normal;overflow-wrap:break-word}
+table.printtable td.pdue{background:#bdbdbd!important;font-weight:900;color:#000}
+table.printtable tfoot td{background:#c9c9c9!important;font-weight:900;font-size:18px;border-top:3px solid #000;white-space:nowrap}
+table.printtable tfoot td.pname{background:#b5b5b5!important}
+table.printtable tfoot td.pdue{background:#a3a3a3!important}
+table.printtable th.pcash{background:#000!important;color:#fff!important}
+table.printtable td.pcash{background:#2b2b2b!important;color:#fff!important;font-weight:900;font-size:19px;white-space:nowrap}
+table.printtable td.pcash.neg{color:#fff!important;text-decoration:underline;text-underline-offset:4px}
+table.printtable tfoot td.pcash{background:#000!important;color:#fff!important;font-size:20px}
+table.printtable td.pblank{min-width:120px;height:42px;background:#fff!important}
+table.printtable.payrollprint{table-layout:fixed}table.printtable.payrollprint th,table.printtable.payrollprint td{overflow-wrap:normal;word-break:normal}table.printtable.payrollprint td:last-child{white-space:normal;overflow-wrap:break-word}
+.neg{color:#000;text-decoration:underline;text-underline-offset:3px}
+.printsheet.dense table.printtable{font-size:10.5px}.printsheet.dense table.printtable th{font-size:10.5px;padding:5px 2px}.printsheet.dense table.printtable td{padding:5px 2px}.printsheet.dense table.printtable td.pcash{font-size:11px}.printsheet.dense table.printtable tfoot td{font-size:11px}
+thead{display:table-header-group}tfoot{display:table-row-group}tr{break-inside:avoid}
+@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
+let ppState=null;
+function payrollPrintDoc(landscape){
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(ppState.title)}</title><style>${PRINT_CSS}@page{size:A4 ${landscape?'landscape':'portrait'};margin:0}</style></head><body><div class="printsheet ${ppState.cols>12?'dense':''}">${ppState.html}</div></body></html>`;
+}
+function payrollPrintPreview(){
+  const sheet=document.querySelector('.printsheet');
+  if(!sheet||!sheet.innerHTML.trim()){toast('ما فيش حاجة جاهزة للطباعة في الصفحة دي');return}
+  const cols=Math.max(0,...[...sheet.querySelectorAll('tr')].map(r=>r.cells.length));
+  const title=(sheet.querySelector('h2')?.textContent||'طباعة الرواتب').trim();
+  ppState={cols,html:sheet.innerHTML,title,landscape:!!sheet.querySelector('.landscape')||cols>=8,returnFocus:document.activeElement,scrollY:window.scrollY};
+  document.querySelector('#printPreview')?.remove();
+  if(!document.querySelector('#ppStyle')){const st=document.createElement('style');st.id='ppStyle';st.textContent=PRINT_CSS;document.head.appendChild(st)}
+  const box=document.createElement('div');box.id='printPreview';
+  box.innerHTML=`<div class="pp-head">
+    <div class="pp-title">🖨 معاينة الطباعة — ${esc(title)}</div>
+    <div class="pp-tools">
+      <span id="ppPages"></span>
+      <button class="ghost" type="button" onclick="ppOrient(false)">عمودي</button>
+      <button class="ghost" type="button" onclick="ppOrient(true)">أفقي</button>
+      <button class="act" type="button" onclick="ppPrintNow()">🖨 طباعة الآن</button>
+      <button class="ghost" type="button" onclick="ppSavePdf()">💾 حفظ PDF</button>
+      <button class="ghost" type="button" onclick="ppClose()">✖ إغلاق المعاينة</button>
+    </div>
+    <div class="pp-note">دي نفس الصفحة اللي هتتطبع بالحرف، أبيض وأسود. «طباعة الآن» تفتح ملف الطباعة وتطبع منه على طابعتك، و«حفظ PDF» يحفظه في التنزيلات.</div>
+  </div>
+  <div class="pp-scroll"><div class="pp-page ${ppState.landscape?'land':''}"><div class="printsheet ${ppState.cols>12?'dense':''}">${ppState.html}</div></div></div>`;
+  document.body.appendChild(box);
+  document.body.style.overflow='hidden';
+  ppMeasure();
+  box.querySelector('.pp-tools .act')?.focus();
+}
+function ppMeasure(){
+  const page=document.querySelector('#printPreview .pp-page');if(!page||!ppState)return;
+  const w=page.clientWidth,h=page.scrollHeight;
+  const ratio=ppState.landscape?210/297:297/210;
+  const pages=Math.max(1,Math.ceil(h/(w*ratio)-0.02));
+  const el=document.querySelector('#ppPages');
+  if(el)el.textContent=`عدد الصفحات التقريبي: ${pages} — ${ppState.landscape?'أفقي':'عمودي'} A4`;
+}
+function ppOrient(land){
+  if(!ppState)return;ppState.landscape=land;
+  document.querySelector('#printPreview .pp-page')?.classList.toggle('land',land);
+  ppMeasure();
+}
+function ppClose(){
+  document.querySelector('#printPreview')?.remove();
+  document.body.style.overflow='';
+  if(ppState){window.scrollTo(0,ppState.scrollY||0);ppState.returnFocus?.focus?.()}
+  ppState=null;
+}
+async function ppPdf(openIt){
+  if(!ppState)return;
+  const html=payrollPrintDoc(ppState.landscape);
+  if(window.payrollAPI&&payrollAPI.printPdf){
+    toast('جارٍ تجهيز ملف الطباعة…');
+    try{
+      const r=await payrollAPI.printPdf({html,title:ppState.title,landscape:ppState.landscape,open:openIt});
+      if(r)toast((openIt?'اتفتح ملف الطباعة، اطبع منه على طابعتك. ':'اتحفظ ملف الطباعة في التنزيلات: ')+r.split(/[\\/]/).pop());
+    }catch(e){toast('تعذر تجهيز ملف الطباعة — حاول تاني')}
+    return;
+  }
+  if(window.AndroidNative&&AndroidNative.printHtml){AndroidNative.printHtml(html);return}
+  const st=document.createElement('style');st.id='ppPageStyle';
+  st.textContent=`@page{size:A4 ${ppState.landscape?'landscape':'portrait'};margin:0}`;
+  document.head.appendChild(st);
+  ppClose();
+  setTimeout(()=>{window.print();setTimeout(()=>st.remove(),1000)},60);
+}
+function ppPrintNow(){ppPdf(true)}
+function ppSavePdf(){ppPdf(false)}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.querySelector('#printPreview'))ppClose();
+});
+
+/* ===== التنقل بلوحة المفاتيح في الجداول =====
+   الأسهم يمين وشمال تنقل بين الخلايا (بمراعاة اتجاه العربية)،
+   وفوق وتحت بين الصفوف، وEnter ينزل للصف اللي تحته، وTab زي ما هو.
+   جوه خانة كتابة الأسهم تتحرك في النص، وعند آخر النص تنقل للخلية اللي جنبها. */
+function cellFocusEl(cell){
+  if(!cell)return null;
+  return cell.querySelector('input:not([type=checkbox]),select,textarea,button:not([disabled])')||cell;
+}
+function focusCell(cell){
+  if(!cell)return false;
+  document.querySelectorAll('td.cellfocus,th.cellfocus').forEach(c=>c.classList.remove('cellfocus'));
+  cell.classList.add('cellfocus');
+  if(!cell.hasAttribute('tabindex'))cell.setAttribute('tabindex','-1');
+  const el=cellFocusEl(cell);
+  el.focus({preventScroll:true});
+  cell.scrollIntoView({block:'nearest',inline:'nearest'});
+  return true;
+}
+document.addEventListener('focusin',e=>{
+  const cell=e.target.closest?.('#main td,#main th');
+  if(!cell)return;
+  document.querySelectorAll('td.cellfocus,th.cellfocus').forEach(c=>{if(c!==cell)c.classList.remove('cellfocus')});
+  cell.classList.add('cellfocus');
+});
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('#printPreview'))return;
+  const cell=e.target.closest?.('#main td,#main th');
+  if(!cell)return;
+  const rtl=(document.documentElement.dir||'rtl')!=='ltr';
+  let dCol=0,dRow=0;
+  if(e.key==='ArrowLeft')dCol=rtl?1:-1;
+  else if(e.key==='ArrowRight')dCol=rtl?-1:1;
+  else if(e.key==='ArrowDown')dRow=1;
+  else if(e.key==='ArrowUp')dRow=-1;
+  else if(e.key==='Enter'&&e.target.matches('input:not([type=checkbox]),select'))dRow=1;
+  else return;
+  const t=e.target;
+  if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&t.matches('input[type=text],input[type=search],input:not([type]),textarea')){
+    const v=t.value||'',a=t.selectionStart,b=t.selectionEnd;
+    if(a!==b)return;
+    /* اتجاه حركة المؤشر في النص: الشمال ينقص موضعه في النص الإنجليزي/الأرقام ويزيده في العربي، فنخرج عند الحد اللي في اتجاه السهم */
+    const atStart=a===0,atEnd=a===v.length;
+    const arabic=/[\u0600-\u06FF]/.test(v);
+    const towardStart=arabic?(e.key==='ArrowRight'):(e.key==='ArrowLeft');
+    if(towardStart?!atStart:!atEnd)return;
+  }
+  if(e.key==='Enter'&&t.matches('select'))return;
+  const row=cell.parentElement,table=cell.closest('table');
+  if(!row||!table)return;
+  const rows=[...table.querySelectorAll('tr')].filter(r=>r.offsetParent!==null||r.cells.length);
+  const ri=rows.indexOf(row),ci=[...row.cells].indexOf(cell);
+  let target=null;
+  if(dCol){
+    let c=ci+dCol;
+    while(c>=0&&c<row.cells.length&&!target){
+      const cand=row.cells[c];
+      if(cand.offsetParent!==null||cand.getClientRects().length)target=cand;else c+=dCol;
+    }
+  }else if(dRow){
+    let r=ri+dRow;
+    while(r>=0&&r<rows.length&&!target){
+      const cand=rows[r].cells[Math.min(ci,rows[r].cells.length-1)];
+      if(cand&&(cand.offsetParent!==null||cand.getClientRects().length))target=cand;else r+=dRow;
+    }
+  }
+  if(target){e.preventDefault();focusCell(target)}
+});
+
 
 init();
