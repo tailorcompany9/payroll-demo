@@ -123,7 +123,6 @@ function computeAll(state) {
       // «ما قبله» يضاف في الشهر المسجل فيه: في أول شهر هو الرصيد الافتتاحي،
       // ولو اتسجل في شهر بعد كده يضاف على المترحّل بدل ما يتتجاهل بصمت
       const prevBalance = (p ? p.remaining : 0) + sum('ما قبله');
-      const totalOwed = residence + loan + deductions + otherDed + prevBalance;
       const deduct = n(man.deduct);           // يخصم
       // التأمين بيتخصم مرة واحدة في السنة: لو اتخصم في شهر، باقي شهور
       // السنة ما يجيش عليه تأمين ولا يتخصم تاني، ويرجع أول السنة اللي بعدها.
@@ -134,31 +133,28 @@ function computeAll(state) {
       const insDed = insDoneThisYear ? 0 : n(man.insDed);   // خصم التامين الفعلي
       const insurance = insDoneThisYear ? 0 : insDed > 0 ? Math.max(insBase - insDed, 0) : insBase;
       const insDeductedYear = insDoneThisYear || insDed > 0;
-      // مديونية السفر: الراتب بينزل في البنك عادي أثناء السفر، لكنه مش
-      // راتب مستحق عن شغل. عند تسجيل الموظف مسافراً السيستم يسأل: أبدأ
-      // أحسب له مديونية من أي شهر؟ (travelDebtFrom) ولا تُحسب مديونية إلا
-      // من الشهر المختار فصاعداً أثناء سفره؛ مسافر قديم من غير شهر بداية
-      // مختار لا تُحسب له مديونية رجعية. وتتخصم مرة واحدة من أول راتب
-      // بعد الرجوع (من البنك الأول وبعدين من باقي ما له). لو أول راتب ما
-      // كفاش، يتخصم المتاح والباقي يفضل مديونية ظاهرة تتخصم من اللي بعده.
+      // مديونية السفر بند خصم عادي تماماً زي الإقامة والسلفة والخصومات
+      // الأخرى: عمودها بعد «خصومات أخرى» مباشرة، كل شهر بشهره بمبلغ
+      // بنك شهر السفر نفسه، وبتتجمع في «إجمالي ما عليه» كسائر البنود.
+      // لا تجميع لاحق ولا خصم منفصل عند الرجوع؛ المتبقي منها بيكمل في
+      // «ما قبله» و«متبقي عليه» زي أي مديونية. الاحتساب يبدأ من شهر
+      // البداية المختار عند تسجيل الموظف مسافراً (travelDebtFrom)، ولا
+      // تُحسب قبل الشهر المختار ولا لمسافر قديم من غير اختيار.
       const travelDebtFrom = Object.prototype.hasOwnProperty.call(man,'travelDebtFrom')
         ? (YM_RE.test(man.travelDebtFrom||'') ? man.travelDebtFrom : null)
         : (p ? p.travelDebtFrom : null);
-      const travelDebtPrev = p ? n(p.travelDebt) : 0;
-      const travelDebtAdd = traveling && travelDebtFrom && month.key >= travelDebtFrom
+      const travelDebt = traveling && travelDebtFrom && month.key >= travelDebtFrom
         ? Math.max(bankGross, 0) : 0;
+      const totalOwed = residence + loan + deductions + otherDed + travelDebt + prevBalance;
       const netSalary = totalDue - deduct - insDed;
-      const travelDed = !traveling && travelDebtPrev > 0
-        ? Math.min(travelDebtPrev, Math.max(netSalary, 0)) : 0;
-      const travelDebt = travelDebtPrev + travelDebtAdd - travelDed;
-      const bank = bankGross - Math.min(Math.max(bankGross, 0), travelDed); // بنك فعلي بعد خصم مديونية السفر
-      const cash = netSalary - bankGross - Math.max(travelDed - Math.max(bankGross, 0), 0); // باقي ما له
-      const remaining = totalOwed - deduct;             // متبقي عليه
+      const bank = bankGross;
+      const cash = netSalary - bankGross; // باقي ما له
+      const remaining = totalOwed - deduct; // متبقي عليه
       rows[emp.id] = {
         empId: emp.id, name: emp.name, salary, rate1, rate2, pieces, model,
         overtime, bonus, otherAdd, absenceDays, absenceDed, totalDue,
         residence, loan, deductions, otherDed, prevBalance, totalOwed,
-        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, bankGross, travelDebtFrom, travelDebtAdd, travelDed, travelDebt, cash, remaining, kashf, traveling, notes: man.notes || '',
+        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, bankGross, travelDebtFrom, travelDebt, cash, remaining, kashf, traveling, notes: man.notes || '',
       };
     }
     result[month.key] = rows;
@@ -176,4 +172,78 @@ function monthTotals(rows) {
   }
   return t;
 }
-if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, LEGACY_KEYS };
+
+/* ===== صفحة التقارير: أرقام من نفس حساب الجداول، بلا أي رقم مخترع.
+   الإجماليات بقاعدة monthTotals نفسها: السلبيات والمسافر لا تُجمع.
+   القوائم الفردية (مديونيات/سلف/سفر) تعرض كل موظف بمبلغه الفعلي. */
+function buildReport(state, opts) {
+  opts = opts || {};
+  normalizeState(state);
+  const all = computeAll(state);
+  const monthKeys = autoMonthKeys(state);
+  const month = monthKeys.includes(opts.month) ? opts.month : (monthKeys.includes(currentYm()) ? currentYm() : monthKeys[monthKeys.length - 1]);
+  const prevMonth = ymFromIndex(ymIndex(month) - 1);
+  const dept = String(opts.dept || ''), kashf = String(opts.kashf || '');
+  const real = e => !!(e && (String(e.dept||'').trim() || String(e.job||'').trim() || String(e.type||'').trim() || +e.salary || +e.rate1 || +e.rate2 || +e.bank || +e.insurance));
+  const active = (e, ym) => real(e) && (!e.lastMonth || ym <= e.lastMonth);
+  const inFilter = (e, ym) => {
+    const r = (all[ym] || {})[e.id] || {};
+    return active(e, ym) && (!dept || String(e.dept || '').trim() === dept)
+      && (!kashf || (kashf === '__none' ? !r.kashf : String(r.kashf || '') === kashf));
+  };
+  const totalsFor = ym => {
+    const subset = {};
+    for (const e of state.employees) if (inFilter(e, ym)) subset[e.id] = (all[ym] || {})[e.id];
+    return monthTotals(subset);
+  };
+  const totals = totalsFor(month);
+  const prevTotals = all[prevMonth] ? totalsFor(prevMonth) : null;
+  const rows = all[month] || {};
+  const emps = state.employees.filter(e => inFilter(e, month));
+  const tripStart = id => {
+    let start = null, was = false;
+    for (const ym of monthKeys) {
+      if (ym > month) break;
+      const t = !!((all[ym] || {})[id] || {}).traveling;
+      if (t && !was) start = ym;
+      was = t;
+    }
+    return start;
+  };
+  const debts = emps.map(e => ({ id: e.id, name: e.name, dept: e.dept || '', kashf: rows[e.id].kashf || '',
+      totalOwed: rows[e.id].totalOwed || 0, deduct: rows[e.id].deduct || 0, remaining: rows[e.id].remaining || 0, traveling: !!rows[e.id].traveling }))
+    .filter(r => r.remaining > 0).sort((a, b) => b.remaining - a.remaining);
+  const loans = emps.map(e => {
+      const taken = state.movements.filter(m => m.empId === e.id && m.type === 'سلفه' && String(m.date).slice(0, 7) <= month)
+        .reduce((a, m) => a + n(m.amount), 0);
+      const paid = monthKeys.filter(ym => ym <= month && (!e.lastMonth || ym <= e.lastMonth))
+        .reduce((a, ym) => a + (((all[ym] || {})[e.id] || {}).deduct || 0), 0);
+      return { id: e.id, name: e.name, dept: e.dept || '', taken, paid, remaining: taken - paid };
+    }).filter(r => r.taken > 0 && r.remaining > 0).sort((a, b) => b.remaining - a.remaining);
+  const travelers = emps.filter(e => rows[e.id].traveling).map(e => {
+      const from = rows[e.id].travelDebtFrom || null;
+      const debtMonths = monthKeys.filter(ym => ym <= month && ((all[ym] || {})[e.id] || {}).travelDebt > 0);
+      return { id: e.id, name: e.name, dept: e.dept || '', since: tripStart(e.id), debtFrom: from,
+        monthDebt: rows[e.id].travelDebt || 0,
+        totalTravelDebt: debtMonths.reduce((a, ym) => a + all[ym][e.id].travelDebt, 0),
+        remaining: rows[e.id].remaining || 0, bank: rows[e.id].bank || 0 };
+    }).sort((a, b) => b.totalTravelDebt - a.totalTravelDebt);
+  const topDue = emps.filter(e => !rows[e.id].traveling)
+    .map(e => ({ id: e.id, name: e.name, dept: e.dept || '', totalDue: rows[e.id].totalDue || 0, cash: rows[e.id].cash || 0, bank: rows[e.id].bank || 0 }))
+    .sort((a, b) => b.totalDue - a.totalDue).slice(0, 10);
+  const topDed = emps.filter(e => !rows[e.id].traveling)
+    .map(e => { const r = rows[e.id]; return { id: e.id, name: e.name, dept: e.dept || '',
+      deductions: (r.residence||0) + (r.loan||0) + (r.deductions||0) + (r.otherDed||0) + (r.travelDebt||0),
+      residence: r.residence||0, loan: r.loan||0, ded: r.deductions||0, otherDed: r.otherDed||0, travelDebt: r.travelDebt||0 }; })
+    .filter(r => r.deductions > 0).sort((a, b) => b.deductions - a.deductions).slice(0, 10);
+  return { month, monthLabel: makeMonth(month).label, prevMonth, prevLabel: makeMonth(prevMonth).label,
+    dept, kashf, employeeCount: emps.length,
+    workingCount: emps.filter(e => !rows[e.id].traveling).length,
+    travelerCount: travelers.length,
+    totals, prevTotals, debts, loans, travelers, topDue, topDed,
+    debtsTotal: debts.reduce((a, r) => a + r.remaining, 0),
+    loansTotal: loans.reduce((a, r) => a + r.remaining, 0),
+    travelDebtMonthTotal: travelers.reduce((a, r) => a + r.monthDebt, 0) };
+}
+
+if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, buildReport, ymIndex, ymFromIndex, LEGACY_KEYS };
