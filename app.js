@@ -12,11 +12,11 @@ if(window.payrollAPI&&window.payrollAPI.mode)PAYROLL_CFG.mode=window.payrollAPI.
 const PAYROLL_SITE=(PAYROLL_CFG.siteUrl||'https://tailor-payroll-system.vercel.app').replace(/\/$/,'');
 const PAYROLL_API=(PAYROLL_CFG.apiBase||PAYROLL_SITE).replace(/\/$/,'');
 const PAYROLL_WEB='https://tailor-payroll-system.vercel.app/';
-const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v52/Payroll-Windows-Fixed-Setup-v52.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v52/Payroll-Mobile-Fixed-v52.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v52/Payroll-Flash-Portable-v52.zip'};
+const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v53/Payroll-Windows-Fixed-Setup-v53.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v53/Payroll-Mobile-Fixed-v53.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v53/Payroll-Flash-Portable-v53.zip'};
 function payrollDownloadButtons(){return `<div style="display:grid;gap:10px;margin:14px 0">
-<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 52 — يتثبت على سطح المكتب</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 52</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 52</a></div>`}
+<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 53 — يتثبت على سطح المكتب</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 53</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 53</a></div>`}
 function payrollSessionHeaders(){const t=localStorage.getItem('payroll-token');return t?{Authorization:'Bearer '+t}:{}}
 function payrollStateHeaders(){const t=PAYROLL_CFG.mode==='web'?(localStorage.getItem('payroll-token')||localStorage.getItem('payroll-sync-token')):(localStorage.getItem('payroll-sync-token')||localStorage.getItem('payroll-token'));return t?{Authorization:'Bearer '+t}:{}}
 function payrollAuthHeaders(){return payrollStateHeaders()}
@@ -36,7 +36,7 @@ function payrollBar(){
   if(PAYROLL_CFG.mode==='demo'){
     const bar=document.createElement('div');bar.id='payrollBar';
     bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#fff8e1;border-bottom:1px solid var(--line);font-size:14px;font-weight:800';
-    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 52، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
+    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 53، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
     document.querySelector('header')?.after(bar);return;
   }
   const bar=document.createElement('div');bar.id='payrollBar';
@@ -1115,9 +1115,9 @@ function printSheet(rows){
     :kashfs.length===1?`كشف رقم ${esc(kashfs[0])}`
     :kashfs.length>1?`كشوف رقم ${kashfs.map(esc).join('، ')}`:'بدون كشف';
   return `<h2>رواتب شهر ${curMonthObj().label} ${kashfTop}</h2>
-  <table class="printtable payrollprint"><colgroup><col style="width:20%"><col style="width:11%"><col style="width:10%"><col style="width:11%"><col style="width:9%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:9%"></colgroup><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>مديونية سفر</th><th>إجمالي ما عليه</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
-  <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td>${fmt(r.travelDebt||0)}</td><td>${fmt(r.totalOwed||0)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td class="pcash ${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="9">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
-  <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.travelDebt||0)}</td><td>${fmt(t.totalOwed||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td class="pcash">${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
+  <table class="printtable payrollprint"><colgroup><col style="width:26%"><col style="width:13%"><col style="width:10%"><col style="width:12%"><col style="width:10%"><col style="width:13%"><col style="width:16%"></colgroup><thead><tr><th>الاسم</th><th>إجمالي ما له</th><th>يخصم</th><th>خصم التأمين</th><th>البنك</th><th class="pcash">باقي ما له</th><th>ملاحظات</th></tr></thead>
+  <tbody>${emps.map(e=>{const r=rows[e.id];return `<tr><td class="pname">${esc(e.name)}</td><td class="pdue ${r.totalDue<0?'neg':''}">${fmt(r.totalDue)}</td><td class="${r.deduct<0?'neg':''}">${fmt(r.deduct)}</td><td class="${r.insDed<0?'neg':''}">${fmt(r.insDed)}</td><td class="${r.bank<0?'neg':''}">${fmt(r.bank)}</td><td class="pcash ${r.cash<0?'neg':''}">${fmt(r.cash)}</td><td>${esc(r.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="7">لا يوجد موظفون في الفلتر الحالي</td></tr>'}</tbody>
+  <tfoot><tr><td class="pname">الإجمالي</td><td class="pdue">${fmt(t.totalDue||0)}</td><td>${fmt(t.deduct||0)}</td><td>${fmt(t.insDed||0)}</td><td>${fmt(t.bank||0)}</td><td class="pcash">${fmt(t.cash||0)}</td><td></td></tr></tfoot></table>`;
 }
 function pgPayroll(){
   const all=computeAll(state);const rows=all[curMonth];
