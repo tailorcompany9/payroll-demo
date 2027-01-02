@@ -12,11 +12,11 @@ if(window.payrollAPI&&window.payrollAPI.mode)PAYROLL_CFG.mode=window.payrollAPI.
 const PAYROLL_SITE=(PAYROLL_CFG.siteUrl||'https://tailor-payroll-system.vercel.app').replace(/\/$/,'');
 const PAYROLL_API=(PAYROLL_CFG.apiBase||PAYROLL_SITE).replace(/\/$/,'');
 const PAYROLL_WEB='https://tailor-payroll-system.vercel.app/';
-const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v56/Payroll-Windows-Fixed-Setup-v56.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v56/Payroll-Mobile-Fixed-v56.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v56/Payroll-Flash-Portable-v56.zip'};
+const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v57/Payroll-Windows-Fixed-Setup-v57.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v57/Payroll-Mobile-Fixed-v57.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v57/Payroll-Flash-Portable-v57.zip'};
 function payrollDownloadButtons(){return `<div style="display:grid;gap:10px;margin:14px 0">
-<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 56 — يتثبت على سطح المكتب</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 56</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 56</a></div>`}
+<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 57 — يتثبت على سطح المكتب</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 57</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 57</a></div>`}
 function payrollSessionHeaders(){const t=localStorage.getItem('payroll-token');return t?{Authorization:'Bearer '+t}:{}}
 function payrollStateHeaders(){const t=PAYROLL_CFG.mode==='web'?(localStorage.getItem('payroll-token')||localStorage.getItem('payroll-sync-token')):(localStorage.getItem('payroll-sync-token')||localStorage.getItem('payroll-token'));return t?{Authorization:'Bearer '+t}:{}}
 function payrollAuthHeaders(){return payrollStateHeaders()}
@@ -36,7 +36,7 @@ function payrollBar(){
   if(PAYROLL_CFG.mode==='demo'){
     const bar=document.createElement('div');bar.id='payrollBar';
     bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#fff8e1;border-bottom:1px solid var(--line);font-size:14px;font-weight:800';
-    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 56، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
+    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 57، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
     document.querySelector('header')?.after(bar);return;
   }
   const bar=document.createElement('div');bar.id='payrollBar';
@@ -1008,7 +1008,7 @@ function moveList(){
     &&(!q||(state.employees.find(e=>e.id===m.empId)?.name||'').includes(q)||m.type.includes(q)||String(m.note||'').includes(q)||String(m.date).includes(q)))
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)));}
 function moveRowsHtml(){
-  return moveList().map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td data-notranslate>${esc(m.note)}</td>
+  return moveList().map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${m.type==='إجازة أخدها (أيام)'?fmt(m.amount)+' يوم':fmt(m.amount)}</td><td data-notranslate>${esc(m.note)}</td>
   <td class="actcell" style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')
   ||'<tr><td colspan="6">لا توجد حركات في البحث أو الفلتر الحالي</td></tr>';}
 function updateMoveRows(){const b=$('#moveRows');if(b)b.innerHTML=moveRowsHtml();const c=$('#moveCount');if(c)c.textContent=moveList().length+' حركة'}
@@ -1657,7 +1657,7 @@ function pgEos(){
   const typeLabel=t=>t==='resignation'?'استقالة (عقد غير محدد)':t==='estimate'?'لسه شغال — تقدير':'انتهاء/إنهاء';
   $('#main').innerHTML=`
   <div class="panel"><h2>🏁 نهاية الخدمة والإجازات</h2>
-  <p style="margin:0;line-height:1.9">قسم مستقل تماماً عن الرواتب، محسوب على قانون العمل الكويتي: أجر اليوم = الراتب الشامل ÷ 26، مكافأة 15 يوماً عن كل سنة من أول 5 سنوات وشهر عن كل سنة بعدها بحد أقصى أجر سنة ونصف، ونسب الاستقالة من عقد غير محدد المدة، وبدل الإجازة عن المتبقي الفعلي بس. موظفو الرواتب ظاهرين هنا تلقائياً بالأسماء، وراتب كل واحد هو مبلغ البنك مقرباً لأقرب 10. باقي البيانات (رقم مدني وتاريخ التعيين وأيام الإجازة) فارغة تملاها انت بعدين من «تعديل» لكل موظف. المكافأة بتتحسب على آخر راتب شامل حالي مش متوسط القديم، فلو راتب موظف اتغير في الرواتب هيتحدث هنا تلقائياً، وأي مبلغ نزلته قبل كده سجّله حركة «رصيد مدفوع» أو «إجازة مدفوعة» أو «مبالغ مقدمة» فينقص من المستحق.</p></div>
+  <p style="margin:0;line-height:1.9">قسم مستقل تماماً عن الرواتب، محسوب على قانون العمل الكويتي: أجر اليوم = الراتب الشامل ÷ 26، مكافأة 15 يوماً عن كل سنة من أول 5 سنوات وشهر عن كل سنة بعدها بحد أقصى أجر سنة ونصف، ونسب الاستقالة من عقد غير محدد المدة، والإجازة بتتحسب تلقائياً 30 يوماً عن كل سنة خدمة بالتناسب من تاريخ التعيين، وانت ما تأكدش حاجة: سجّل بس حركة «إجازة أخدها (أيام)» لو الموظف أخد أيام، أو «إجازة مدفوعة» لو قبض بدلها فلوس، فينقص من المتبقي لوحده. موظفو الرواتب ظاهرين هنا تلقائياً بالأسماء، وراتب كل واحد هو مبلغ البنك مقرباً لأقرب 10. باقي البيانات (رقم مدني وتاريخ التعيين) فارغة تملاها انت بعدين من «تعديل» لكل موظف. المكافأة بتتحسب على آخر راتب شامل حالي مش متوسط القديم، فلو راتب موظف اتغير في الرواتب هيتحدث هنا تلقائياً، الحركات: «مبالغ مقدمة» مبالغ اتدفعت فعلياً بتسجلها فتتخصم من نهاية الخدمة، و«رصيد مدفوع» بيتدفع أول بأول وبيتخصم برضو من نهاية الخدمة، و«إجازة مدفوعة» بتتدفع أول بأول وبتتخصم من رصيد الإجازات.</p></div>
   <div class="toolbar">
     <button class="act" onclick="eosForm()">➕ إضافة موظف</button>
     <button class="ghost" onclick="eosMoveForm()">➕ حركة مدفوع / مقدم</button>
@@ -1672,21 +1672,21 @@ function pgEos(){
   <div class="tblwrap"><table><thead><tr>
     <th>اسم الموظف</th><th>رقم مدني</th><th>تاريخ التعيين</th><th>تاريخ التوقف</th><th>نوع الانتهاء</th>
     <th>آخر راتب شامل</th><th>نهاية خدمة</th><th>رصيد مدفوع</th><th>نهاية خدمة مستحق</th>
-    <th>حساب الإجازات</th><th>إجازة مدفوعة</th><th>إجازات مستحقة</th><th>مبالغ مقدمة</th><th>إجمالي المستحق</th><th>إجراءات</th>
+    <th>إجازة مستحقة (يوم)</th><th>متبقي إجازة (يوم)</th><th>حساب الإجازات</th><th>إجازة مدفوعة</th><th>إجازات مستحقة</th><th>مبالغ مقدمة</th><th>إجمالي المستحق</th><th>إجراءات</th>
   </tr></thead><tbody>
   ${rows.map(({r,c})=>`<tr style="${r.id===eosSel?'outline:2px solid var(--brand)':''}">
     <td class="name" style="cursor:pointer" title="اضغط لعرض بيان الموظف" onclick="eosSel=${r.id};pgEos()">${esc(r.name)}</td>
     <td>${esc(r.civilId||'—')}</td><td>${esc(r.hireDate||'—')}</td><td>${esc(r.stopDate||'لسه شغال')}</td><td>${typeLabel(r.endType)}</td>
     <td>${fmt(c.salary)}</td><td>${fmt(c.eosEntitled)}</td><td>${fmt(c.eosPaid)}</td><td><b>${fmt(c.eosDue)}</b></td>
-    <td>${fmt(c.leaveAmount)}</td><td>${fmt(c.leavePaid)}</td><td><b>${fmt(c.leaveDue)}</b></td><td>${fmt(c.advances)}</td>
+    <td>${c.leaveAccruedDays.toFixed(1)}</td><td>${c.leaveRemainingDays.toFixed(1)}</td><td>${fmt(c.leaveAmount)}</td><td>${fmt(c.leavePaid)}</td><td><b>${fmt(c.leaveDue)}</b></td><td>${fmt(c.advances)}</td>
     <td class="${c.overpaid>0?'neg':''}"><b>${fmt(c.totalDue)}</b>${c.overpaid>0?'<br>⚠️ مدفوع أكبر':''}</td>
     <td class="actcell"><button class="ghost" onclick="eosForm(${r.id})">✏️ تعديل</button>
     <button class="ghost" onclick="eosMoveForm(${r.id})">➕ حركة</button>
     <button class="danger" onclick="delEos(${r.id})">حذف</button></td></tr>`).join('')
-    ||'<tr><td colspan="15">لسه مفيش موظفين في نهاية الخدمة — اضغط «إضافة موظف» وابدأ.</td></tr>'}
+    ||'<tr><td colspan="17">لسه مفيش موظفين في نهاية الخدمة — اضغط «إضافة موظف» وابدأ.</td></tr>'}
   </tbody><tfoot><tr><td class="name">الإجمالي (${rows.length} موظف)</td><td colspan="5"></td>
     <td>${fmt(tot('eosEntitled'))}</td><td>${fmt(tot('eosPaid'))}</td><td>${fmt(tot('eosDue'))}</td>
-    <td>${fmt(tot('leaveAmount'))}</td><td>${fmt(tot('leavePaid'))}</td><td>${fmt(tot('leaveDue'))}</td>
+    <td>${tot('leaveAccruedDays').toFixed(1)}</td><td>${tot('leaveRemainingDays').toFixed(1)}</td><td>${fmt(tot('leaveAmount'))}</td><td>${fmt(tot('leavePaid'))}</td><td>${fmt(tot('leaveDue'))}</td>
     <td>${fmt(tot('advances'))}</td><td>${fmt(tot('totalDue'))}</td><td></td></tr></tfoot></table></div>
   ${sel?`<div class="panel" style="margin-top:14px"><h2>بيان ${esc(sel.r.name)}</h2>
     <pre style="white-space:pre-wrap;font-family:inherit;line-height:2;margin:0">${esc(eosStatement(sel.r,sel.c))}</pre></div>`:''}
@@ -1719,8 +1719,7 @@ function eosForm(id){
     <option value="resignation" ${r.endType==='resignation'?'selected':''}>استقالة من عقد غير محدد المدة</option>
     <option value="estimate" ${r.endType==='estimate'||!r.endType?'selected':''}>لسه شغال — تقدير</option></select></label>
   <label>آخر راتب شامل (د.ك)${r.empId?' — من البنك مقرباً لأقرب 10':''}<input name="salary" type="number" step="0.001" min="0" ${r.empId?'disabled':'required'} value="${r.salary??''}"></label>
-  <label>أيام إجازة أخدها أو اتصرفت له<input name="leaveTakenDays" type="number" step="0.5" min="0" value="${r.leaveTakenDays||0}"></label>
-  <label>أيام الإجازة المتبقية الفعلية (لو عارفها اكتبها، وسيبها صفر لو هتتحسب من المتراكم ناقص اللي أخده)<input name="leaveRemainingDays" type="number" step="0.5" min="0" value="${r.leaveRemainingDays||0}"></label>
+  <p style="line-height:1.9;margin:0">الإجازة بتتحسب تلقائياً 30 يوماً عن كل سنة خدمة بالتناسب من تاريخ التعيين، ومفيش أيام تكتبها هنا. لو الموظف أخد إجازة أو قبض بدلها، سجّلها حركة من زر «حركة».</p>
   <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ</button>
   <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
   dlg.showModal();
@@ -1732,7 +1731,7 @@ function saveEos(ev,id){
   const old=id?d.records.find(x=>x.id===id):null;
   const rec={name:(f.name||old?.name||'').trim(),civilId:f.civilId.trim(),hireDate:f.hireDate,stopDate:f.stopDate||'',
     endType:f.stopDate?f.endType:'estimate',salary:f.salary!=null?+f.salary||0:(old?.salary||0),
-    leaveTakenDays:+f.leaveTakenDays||0,leaveRemainingDays:+f.leaveRemainingDays||0};
+    leaveTakenDays:old?.leaveTakenDays||0,leaveRemainingDays:old?.leaveRemainingDays||0};
   if(id){Object.assign(d.records.find(x=>x.id===id),rec);eosSel=id}
   else{rec.id=Math.max(0,...d.records.map(x=>x.id))+1;d.records.push(rec);eosSel=rec.id}
   $('#dlg').close();save();pgEos();
@@ -1752,13 +1751,13 @@ function eosMoveForm(recordId){
   dlg.innerHTML=`<h2>➕ حركة مدفوع / مقدم</h2>
   <form class="grid" method="dialog" onsubmit="saveEosMove(event)">
   <label>اسم الموظف<select name="recordId">${d.records.map(r=>`<option value="${r.id}" ${r.id===(recordId||eosSel)?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
-  <label>النوع<select name="type">${EOS_MOVE_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label>
-  <label>المبلغ (د.ك)<input name="amount" type="number" step="0.001" min="0" required></label>
+  <label>النوع<select name="type" onchange="document.querySelector('#eosAmtLabel').textContent=this.value==='إجازة أخدها (أيام)'?'عدد الأيام اللي أخدها':'المبلغ (د.ك)'">${EOS_MOVE_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label>
+  <label><span id="eosAmtLabel">المبلغ (د.ك)</span><input name="amount" type="number" step="0.5" min="0" required></label>
   <label>التاريخ<input name="date" type="date" value="${new Date().toISOString().slice(0,10)}"></label>
   <label>ملاحظة<input name="note"></label>
   <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ الحركة</button>
   <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>
-  <p style="line-height:1.9">«رصيد مدفوع» بينقص من نهاية الخدمة، و«إجازة مدفوعة» بينقص من الإجازات، و«مبالغ مقدمة» بينقص من إجمالي المستحق.</p>`;
+  <p style="line-height:1.9">«رصيد مدفوع» بينقص من نهاية الخدمة، و«إجازة مدفوعة» (فلوس قبضها بدل إجازة) بينقص من حساب الإجازات، و«إجازة أخدها (أيام)» بينقص أيام من الإجازة المستحقة التلقائية، و«مبالغ مقدمة» (مبالغ اتدفعت فعلياً) بينقص من نهاية الخدمة زي «رصيد مدفوع» اللي بيتدفع أول بأول.</p>`;
   dlg.showModal();
 }
 function saveEosMove(ev){
