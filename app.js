@@ -12,11 +12,11 @@ if(window.payrollAPI&&window.payrollAPI.mode)PAYROLL_CFG.mode=window.payrollAPI.
 const PAYROLL_SITE=(PAYROLL_CFG.siteUrl||'https://tailor-payroll-system.vercel.app').replace(/\/$/,'');
 const PAYROLL_API=(PAYROLL_CFG.apiBase||PAYROLL_SITE).replace(/\/$/,'');
 const PAYROLL_WEB='https://tailor-payroll-system.vercel.app/';
-const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v58/Payroll-Windows-Fixed-Setup-v58.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v58/Payroll-Mobile-Fixed-v58.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v58/Payroll-Flash-Portable-v58.zip'};
+const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v59/Payroll-Windows-Fixed-Setup-v59.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v59/Payroll-Mobile-Fixed-v59.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v59/Payroll-Flash-Portable-v59.zip'};
 function payrollDownloadButtons(){return `<div style="display:grid;gap:10px;margin:14px 0">
-<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 58 — يتثبت على سطح المكتب</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 58</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 58</a></div>`}
+<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 59 — يتثبت على سطح المكتب</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 59</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 59</a></div>`}
 function payrollSessionHeaders(){const t=localStorage.getItem('payroll-token');return t?{Authorization:'Bearer '+t}:{}}
 function payrollStateHeaders(){const t=PAYROLL_CFG.mode==='web'?(localStorage.getItem('payroll-token')||localStorage.getItem('payroll-sync-token')):(localStorage.getItem('payroll-sync-token')||localStorage.getItem('payroll-token'));return t?{Authorization:'Bearer '+t}:{}}
 function payrollAuthHeaders(){return payrollStateHeaders()}
@@ -36,7 +36,7 @@ function payrollBar(){
   if(PAYROLL_CFG.mode==='demo'){
     const bar=document.createElement('div');bar.id='payrollBar';
     bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#fff8e1;border-bottom:1px solid var(--line);font-size:14px;font-weight:800';
-    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 58، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
+    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 59، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
     document.querySelector('header')?.after(bar);return;
   }
   const bar=document.createElement('div');bar.id='payrollBar';
@@ -1675,13 +1675,14 @@ function pgEos(){
     <th>إجمالي مستحقاته</th><th>المدفوع من مستحقاته</th><th>باقي مستحقاته</th><th>إجراءات</th>
   </tr></thead><tbody>
   ${rows.map(({r,c})=>`<tr style="${r.id===eosSel?'outline:2px solid var(--brand)':''}">
-    <td class="name" style="cursor:pointer" title="اضغط لعرض بيان الموظف" onclick="eosSel=${r.id};pgEos()">${esc(r.name)}</td>
+    <td class="name" style="cursor:pointer;text-decoration:underline" title="اضغط لعرض بيان الموظف بالتفصيل" onclick="eosStatementPopup(${r.id})">${esc(r.name)}</td>
     <td>${esc(r.civilId||'—')}</td><td>${esc(r.hireDate||'—')}</td><td>${esc(r.stopDate||'لسه شغال')}</td><td>${typeLabel(r.endType)}</td>
     <td>${fmt(c.salary)}</td><td>${fmt(c.eosTotal)}</td><td>${fmt(c.eosPaid)}</td><td><b>${fmt(c.eosDue)}</b></td>
     <td>${fmt(c.leaveTotal)}</td><td>${fmt(c.leavePaid)}</td><td><b>${fmt(c.leaveDue)}</b></td>
     <td>${fmt(c.totalEntitlements)}</td><td>${fmt(c.paidTotal)}</td>
     <td class="${c.overpaid>0?'neg':''}"><b>${fmt(c.remainingTotal)}</b>${c.overpaid>0?'<br>⚠️ مدفوع أكبر':''}</td>
-    <td class="actcell"><button class="ghost" onclick="eosForm(${r.id})">✏️ تعديل</button>
+    <td class="actcell"><button class="ghost" onclick="eosStatementPopup(${r.id})">🧾 بيان</button>
+    <button class="ghost" onclick="eosForm(${r.id})">✏️ تعديل</button>
     <button class="ghost" onclick="eosMoveForm(${r.id})">➕ حركة</button>
     <button class="danger" onclick="delEos(${r.id})">حذف</button></td></tr>`).join('')
     ||'<tr><td colspan="16">لسه مفيش موظفين في نهاية الخدمة — اضغط «إضافة موظف» وابدأ.</td></tr>'}
@@ -1689,8 +1690,6 @@ function pgEos(){
     <td>${fmt(tot('eosTotal'))}</td><td>${fmt(tot('eosPaid'))}</td><td>${fmt(tot('eosDue'))}</td>
     <td>${fmt(tot('leaveTotal'))}</td><td>${fmt(tot('leavePaid'))}</td><td>${fmt(tot('leaveDue'))}</td>
     <td>${fmt(tot('totalEntitlements'))}</td><td>${fmt(tot('paidTotal'))}</td><td>${fmt(tot('remainingTotal'))}</td><td></td></tr></tfoot></table></div>
-  ${sel?`<div class="panel" style="margin-top:14px"><h2>بيان ${esc(sel.r.name)}</h2>
-    <pre style="white-space:pre-wrap;font-family:inherit;line-height:2;margin:0">${esc(eosStatement(sel.r,sel.c))}</pre></div>`:''}
   <div class="panel"><h2>حركات المدفوع</h2>
   <div class="tblwrap" style="min-height:0;max-height:none"><table><thead><tr><th>اسم الموظف</th><th>النوع</th><th>المبلغ</th><th>التاريخ</th><th>ملاحظة</th><th>إجراءات</th></tr></thead><tbody>
   ${d.movements.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(m=>{
@@ -1706,9 +1705,57 @@ function pgEos(){
   ${sel?`<h2 style="font-size:22px;margin:18px 0 8px">بيان ${esc(sel.r.name)}</h2><pre style="white-space:pre-wrap;font-family:inherit;line-height:2">${esc(eosStatement(sel.r,sel.c))}</pre>`:''}
   </div>`;
 }
+/* بيان الموظف: نافذة منبثقة فيها كل الحسبة بالتفصيل، مش تحت الصفحة */
+function eosStatementPopup(id){
+  const d=eosData();const r=d.records.find(x=>x.id===id);if(!r)return;
+  eosSel=id;
+  const c=computeEosRecord(r,d.movements);
+  const s=c.service;
+  const typeLabel=r.endType==='resignation'?'استقالة من عقد غير محدد المدة':r.endType==='estimate'?'لسه شغال — تقدير حتى اليوم':'انتهاء عقد أو إنهاء من الشركة';
+  const ratioLabel=c.ratio===1?'كاملة 100٪':c.ratio===0?'لا شيء 0٪ (استقالة قبل 3 سنوات)':c.ratio===0.5?'النصف 50٪ (استقالة 3–5 سنوات)':'الثلثان (استقالة 5–10 سنوات)';
+  const row=(k,v,bold)=>`<div style="display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)"><span>${k}</span><b style="white-space:nowrap;${bold?'font-size:1.12em':''}">${v}</b></div>`;
+  const sec=t=>`<h3 style="margin:18px 0 4px;color:var(--brand)">${t}</h3>`;
+  const dlg=$('#dlg');
+  dlg.style.width='min(760px,96vw)';
+  dlg.innerHTML=`<h2 style="margin:0 0 2px">🧾 بيان ${esc(r.name)}</h2>
+  <p style="margin:0;color:#5a7268">${r.civilId?'رقم مدني: '+esc(r.civilId)+' | ':''}${typeLabel}</p>
+  ${sec('مدة الخدمة')}
+  ${row('تاريخ التعيين',esc(r.hireDate||'— لسه ما اتملاش'))}
+  ${row('تاريخ التوقف',esc(r.stopDate||'لسه شغال — الحساب تقدير حتى اليوم'))}
+  ${row('مدة الخدمة',`${s.years} سنة و${s.months} شهر و${s.restDays} يوم`,1)}
+  ${row('بالأيام والسنين',`${s.days} يوم = ${c.years.toFixed(3)} سنة`)}
+  ${sec('الراتب وأجر اليوم')}
+  ${row('آخر راتب شامل (أساس المكافأة)',fmt(c.salary)+' د.ك')}
+  ${row('أجر اليوم = الراتب ÷ 26',fmt(c.salary)+' ÷ 26 = '+fmt(c.daily)+' د.ك',1)}
+  ${sec('حساب مكافأة نهاية الخدمة')}
+  ${row('أول 5 سنوات',`${c.firstYears.toFixed(3)} سنة × 15 يوماً = ${c.firstDays.toFixed(1)} يوم`)}
+  ${row('حساب أول خمسة',`${c.firstDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.firstAmount)} د.ك`,1)}
+  ${c.afterYears>0?row('ما بعد الخمس سنوات',`${c.afterYears.toFixed(3)} سنة × شهر (26 يوماً) = ${c.afterDays.toFixed(1)} يوم`)+row('حساب ما بعد الخمسة',`${c.afterDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.afterAmount)} د.ك`,1):row('ما بعد الخمس سنوات','لا شيء — الخدمة لسه ما عدتش 5 سنوات')}
+  ${row('مجموع أيام المكافأة',`${c.eosDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.eosBeforeCap)} د.ك`)}
+  ${row('الحد الأقصى (أجر سنة ونصف)',fmt(c.salary)+' × 18 شهراً = '+fmt(c.cap)+' د.ك'+(c.capped?' — الحساب عداه فاتحددت بيه':' — الحساب ما عداش الحد'))}
+  ${row('المكافأة قبل النسبة',fmt(c.eosGross)+' د.ك')}
+  ${row('النسبة المستحقة',ratioLabel)}
+  ${row('إجمالي نهاية الخدمة',fmt(c.eosTotal)+' د.ك',1)}
+  ${row('رصيد مدفوع (اللي دفعته أول بأول)','− '+fmt(c.eosPaid)+' د.ك')}
+  ${row('نهاية خدمة مستحق',fmt(c.eosDue)+' د.ك',1)}
+  ${sec('حساب الإجازات')}
+  ${row('الإجازة المستحقة بالأيام',`30 يوماً × ${c.years.toFixed(3)} سنة = ${c.leaveAccruedDays.toFixed(1)} يوم`)}
+  ${row('إجمالي رصيد إجازات بالفلوس',`${c.leaveAccruedDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.leaveTotal)} د.ك`,1)}
+  ${row('إجازات مدفوعة','− '+fmt(c.leavePaid)+' د.ك ('+c.leavePaidDays.toFixed(1)+' يوم)')}
+  ${row('رصيد إجازات مستحق',fmt(c.leaveDue)+' د.ك — المتبقي '+c.leaveRemainingDays.toFixed(1)+' يوم',1)}
+  ${sec('المجموع النهائي')}
+  ${row('إجمالي مستحقاته',fmt(c.eosTotal)+' + '+fmt(c.leaveTotal)+' = '+fmt(c.totalEntitlements)+' د.ك',1)}
+  ${row('المدفوع من مستحقاته',fmt(c.eosPaid)+' + '+fmt(c.leavePaid)+' = '+fmt(c.paidTotal)+' د.ك')}
+  ${row('باقي مستحقاته',fmt(c.remainingTotal)+' د.ك',1)}
+  ${c.overpaid>0?`<p style="color:#c0392b;font-weight:900">⚠️ تنبيه: المدفوع أكبر من إجمالي مستحقاته بـ ${fmt(c.overpaid)} د.ك، راجع القيود.</p>`:''}
+  <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">
+  <button class="act" onclick="document.querySelector('#dlg').close();pgEos();payrollPrintPreview()">🖨 طباعة الكشف والبيان</button>
+  <button class="ghost" onclick="document.querySelector('#dlg').close()">إغلاق</button></div>`;
+  dlg.showModal();
+}
 function eosForm(id){
   const d=eosData();const r=d.records.find(x=>x.id===id)||{};
-  const dlg=$('#dlg');
+  const dlg=$('#dlg');dlg.style.width='';
   dlg.innerHTML=`<h2>${id?'✏️ تعديل':'➕ إضافة'} موظف — نهاية الخدمة والإجازات</h2>
   <form class="grid" method="dialog" onsubmit="saveEos(event,${id||'null'})">
   <label>اسم الموظف<input name="name" required ${r.empId?'disabled':''} value="${esc(r.name||'')}"></label>
@@ -1748,7 +1795,7 @@ function delEos(id){
 function eosMoveForm(recordId){
   const d=eosData();
   if(!d.records.length){toast('ضيف موظف في نهاية الخدمة الأول');return}
-  const dlg=$('#dlg');
+  const dlg=$('#dlg');dlg.style.width='';
   dlg.innerHTML=`<h2>➕ حركة مدفوع</h2>
   <form class="grid" method="dialog" onsubmit="saveEosMove(event)">
   <label>اسم الموظف<select name="recordId">${d.records.map(r=>`<option value="${r.id}" ${r.id===(recordId||eosSel)?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
