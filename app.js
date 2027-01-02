@@ -12,11 +12,11 @@ if(window.payrollAPI&&window.payrollAPI.mode)PAYROLL_CFG.mode=window.payrollAPI.
 const PAYROLL_SITE=(PAYROLL_CFG.siteUrl||'https://tailor-payroll-system.vercel.app').replace(/\/$/,'');
 const PAYROLL_API=(PAYROLL_CFG.apiBase||PAYROLL_SITE).replace(/\/$/,'');
 const PAYROLL_WEB='https://tailor-payroll-system.vercel.app/';
-const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v53/Payroll-Windows-Fixed-Setup-v53.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v53/Payroll-Mobile-Fixed-v53.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v53/Payroll-Flash-Portable-v53.zip'};
+const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v54/Payroll-Windows-Fixed-Setup-v54.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v54/Payroll-Mobile-Fixed-v54.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v54/Payroll-Flash-Portable-v54.zip'};
 function payrollDownloadButtons(){return `<div style="display:grid;gap:10px;margin:14px 0">
-<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 53 — يتثبت على سطح المكتب</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 53</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 53</a></div>`}
+<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 54 — يتثبت على سطح المكتب</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 54</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 54</a></div>`}
 function payrollSessionHeaders(){const t=localStorage.getItem('payroll-token');return t?{Authorization:'Bearer '+t}:{}}
 function payrollStateHeaders(){const t=PAYROLL_CFG.mode==='web'?(localStorage.getItem('payroll-token')||localStorage.getItem('payroll-sync-token')):(localStorage.getItem('payroll-sync-token')||localStorage.getItem('payroll-token'));return t?{Authorization:'Bearer '+t}:{}}
 function payrollAuthHeaders(){return payrollStateHeaders()}
@@ -36,7 +36,7 @@ function payrollBar(){
   if(PAYROLL_CFG.mode==='demo'){
     const bar=document.createElement('div');bar.id='payrollBar';
     bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#fff8e1;border-bottom:1px solid var(--line);font-size:14px;font-weight:800';
-    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 53، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
+    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 54، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
     document.querySelector('header')?.after(bar);return;
   }
   const bar=document.createElement('div');bar.id='payrollBar';
@@ -174,6 +174,34 @@ async function payrollDownloadSource(btn){
     if(msg)msg.innerHTML=`<div class="ok">${tr('تم تنزيل الملف:')} <b>${esc(name)}</b><br>${tr('هتلاقيه في مجلد')} <b>${tr('التنزيلات (Downloads)')}</b>.</div>`;
   }catch(e){if(msg)msg.innerHTML=`<div class="err">${tr('حدث خطأ:')} ${esc(e.message)}</div>`}
   if(btn)btn.disabled=false;
+}
+/* حجم قاعدة البيانات وعدّاد عمليات الشهر — في الإعدادات، بعد تسجيل الدخول.
+   العدّاد داخلي تقريبي بيعد كل عملية قاعدة بيانات السيستم بينفذها،
+   ومش هو رقم Prisma الرسمي. */
+async function payrollDbStats(){
+  const box=document.querySelector('#dbStatsBox');if(!box)return;
+  try{
+    const r=await fetch(PAYROLL_API+'/api/db-stats',{cache:'no-store',headers:payrollSessionHeaders()});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===401){box.innerHTML='<button class="ghost" onclick="payrollEnsureSession(()=>payrollDbStats())">تسجيل دخول الرواتب لعرض الحجم والعمليات</button>';return}
+    if(!r.ok)throw new Error(d.error||'تعذر القياس');
+    const gb=b=>(b/1073741824).toFixed(3);
+    const sizePct=Math.min(100,d.bytes/d.limitBytes*100);
+    const opsPct=Math.min(100,d.opsUsed/d.opsLimit*100);
+    const bar=(pct,color)=>`<div style="height:14px;background:#e3ece7;border-radius:8px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pct.toFixed(2)}%;background:${color};border-radius:8px"></div></div>`;
+    box.innerHTML=`
+    <div style="line-height:1.9">
+      <b>حجم قاعدة البيانات:</b> ${gb(d.bytes)} جيجا من 2 جيجا (${sizePct.toFixed(1)}٪) — الباقي ${gb(Math.max(0,d.limitBytes-d.bytes))} جيجا
+      ${bar(sizePct,d.warn?'#e67e22':'var(--brand,#0b6b4f)')}
+      ${d.warn?'<div style="color:#d35400;font-weight:900">⚠️ تنبيه: حجم قاعدة البيانات وصل 1.75 جيجا أو أكثر، قرب من حد الـ2 جيجا.</div>':''}
+      <b>عمليات قاعدة البيانات هذا الشهر (${esc(d.month)}):</b> المستعمل ${d.opsUsed.toLocaleString('en-US')} من 200,000 — الباقي ${d.opsRemaining.toLocaleString('en-US')} عملية
+      ${bar(opsPct,opsPct>=87.5?'#e67e22':'var(--brand,#0b6b4f)')}
+      <div>الحد الشهري بيتجدد يوم <b>${esc(d.renewalDate)}</b>.</div>
+      <div style="color:#5a7268">ده عدّاد داخلي تقريبي: السيستم بيعد كل عملية قاعدة بيانات بينفذها من إصدار 54، وعمليات الشهر اللي قبله مش محسوبة. الرقم الرسمي عند Prisma وممكن يختلف شوية.</div>
+    </div>`;
+  }catch(e){
+    box.innerHTML='<p style="color:#c0392b;font-weight:700">ما قدرناش نقيس حجم قاعدة البيانات والعمليات: '+esc(e.message)+'</p>';
+  }
 }
 async function payrollDevices(){
   if(!await payrollEnsureSession(()=>payrollDevices()))return;
@@ -1634,11 +1662,15 @@ function pgSettings(){
   <p style="color:#5a7268">الإعدادات بتتحفظ على الجهاز وتفضل ثابتة.</p>
   <button class="ghost" onclick="resetSettings()">رجوع للافتراضي</button>
   ${PAYROLL_CFG.mode==='demo'?'':`<hr style="border:none;border-top:1px solid var(--line);margin:20px 0">
+  <h3 style="margin:0 0 10px">🗄️ حجم قاعدة البيانات وعدّاد العمليات</h3>
+  <div id="dbStatsBox">بيقيس…</div>
+  <hr style="border:none;border-top:1px solid var(--line);margin:20px 0">
   <h3 style="margin:0 0 10px">💻 كود البرمجة ونسخة البيانات</h3>
   <p style="margin:0 0 10px">«كود البرمجة الكامل» كود برمجي بس من غير أي بيانات، تحطه في أداة برمجة أو تديه لمصمم يطلعلك البرنامج زي ما هو بآخر تحديث. و«نسخة بيانات البرنامج» ملف بياناتك انت للاحتياط والاسترجاع.</p>
   <button class="act" onclick="payrollDownloadSource(this)">⬇️ تنزيل كود البرمجة الكامل ZIP</button>
   <button class="ghost" onclick="backup()">⬇️ تنزيل نسخة بيانات البرنامج (احتياطية)</button>
   <div id="sourceMsg" style="margin-top:12px"></div>`}</div>`;
+  if(PAYROLL_CFG.mode!=='demo')payrollDbStats();
 }
 
 

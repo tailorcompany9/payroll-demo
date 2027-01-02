@@ -109,8 +109,11 @@ function computeAll(state) {
       const rate1 = man.rate1 != null ? n(man.rate1) : p ? p.rate1 : n(emp.rate1);
       const rate2 = man.rate2 != null ? n(man.rate2) : p ? p.rate2 : n(emp.rate2);
       const bankGross = man.bank != null ? n(man.bank) : p ? n(p.bankGross ?? p.bank) : n(emp.bank);
-      // رقم الكشف: يتسجل قدام الموظف في الشهر، ويكمل معاه في الشهور اللي بعدها لحد ما يتغير
-      const kashf = man.kashf != null ? String(man.kashf) : p ? String(p.kashf||'') : '';
+      // حقول الشهر بس، ما تترحّلش للشهر اللي بعده: عدد القطع والموديل
+      // ويخصم وخصم التأمين ورقم الكشف وملاحظات — كلها من تسجيل الشهر
+      // نفسه فقط. اللي بيكمل لقدام هو الأساسيات بس: الراتب والعمولتان
+      // والبنك ومبلغ التأمين وعلامة المسافر وبداية مديونية السفر.
+      const kashf = man.kashf != null ? String(man.kashf) : '';
       // علامة المسافر: تتعلّم في شهر وتكمل في الشهور اللي بعده لحد ما تتشال يدوياً
       const traveling = man.traveling != null ? !!man.traveling : p ? !!p.traveling : false;
       const pieces = n(man.pieces), model = n(man.model);
