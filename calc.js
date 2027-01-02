@@ -79,6 +79,26 @@ function normalizeState(state, now){
   state.months = autoMonthKeys(state, now);
   const chosen=validYms(state.statementMonths).filter(ym=>ym>=state.startMonth);
   state.statementMonths = chosen.length?chosen:state.months.filter(ym=>ym<=currentYm(now));
+  // نهاية الخدمة والإجازات: قسم مستقل تماماً عن الرواتب، بياناته لوحده
+  if(!state.endOfService||typeof state.endOfService!=='object'||Array.isArray(state.endOfService))state.endOfService={records:[],movements:[]};
+  const eos=state.endOfService;
+  if(!Array.isArray(eos.records))eos.records=[];
+  if(!Array.isArray(eos.movements))eos.movements=[];
+  eos.records=eos.records.filter(r=>r&&typeof r==='object'&&!Array.isArray(r));
+  const eosIds=new Set();let eosNext=1;
+  for(const r of eos.records)if(isFinite(+r.id))eosNext=Math.max(eosNext,+r.id+1);
+  for(const r of eos.records){
+    r.id=+r.id;if(!isFinite(r.id)||eosIds.has(r.id))r.id=eosNext++;eosIds.add(r.id);
+    for(const k of ['name','civilId','hireDate','stopDate','endType'])r[k]=String(r[k]??'');
+    for(const k of ['salary','leaveTakenDays','leaveRemainingDays'])r[k]=isFinite(+r[k])?Math.max(+r[k],0):0;
+    if(!['termination','resignation','estimate'].includes(r.endType))r.endType=r.stopDate?'termination':'estimate';
+  }
+  eos.movements=eos.movements.filter(m=>m&&typeof m==='object'&&!Array.isArray(m));
+  eos.movements.forEach((m,i)=>{
+    m.id=isFinite(+m.id)?+m.id:Date.now()+i;m.recordId=+m.recordId;
+    m.date=String(m.date||'');m.type=String(m.type||'');m.note=String(m.note||'');
+    m.amount=isFinite(+m.amount)?Math.max(+m.amount,0):0;
+  });
   return state;
 }
 const MOVE_TYPES = ['أوفر تايم', 'مكافئات', 'إضافات اخري', 'غياب', 'اقامه', 'سلفه', 'خصومات', 'خصومات اخري', 'ما قبله'];
@@ -249,4 +269,71 @@ function buildReport(state, opts) {
     travelDebtMonthTotal: travelers.reduce((a, r) => a + r.monthDebt, 0) };
 }
 
-if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, buildReport, ymIndex, ymFromIndex, LEGACY_KEYS };
+/* ===== نهاية الخدمة والإجازات — قانون العمل الكويتي (قانون 6 لسنة 2010)
+   قسم مستقل بعيد عن الرواتب: لا يقرأ موظفي الرواتب ولا يغيّر أي رقم فيها.
+   - الأجر اليومي = الأجر الشامل الشهري ÷ 26.
+   - مكافأة نهاية الخدمة للشهري: 15 يوماً عن كل سنة من أول 5 سنوات،
+     وشهر (26 يوماً) عن كل سنة بعدها، بحد أقصى أجر سنة ونصف (18 شهراً).
+   - الاستقالة من عقد غير محدد المدة: لا شيء قبل 3 سنوات، النصف 3–5،
+     الثلثان 5–10، الكامل 10 فأكثر.
+   - الإجازة السنوية 30 يوماً؛ البدل عن المتبقي الفعلي فقط.
+   البيان يتولد من نفس الأرقام المحسوبة هنا، فلا يختلف عن الجدول أبداً. */
+const EOS_MOVE_TYPES = ['رصيد مدفوع', 'إجازة مدفوعة', 'مبالغ مقدمة'];
+function eosDate(v){ const d=new Date(String(v||'')+'T00:00:00'); return isNaN(d)?null:d; }
+function eosYears(hire, stop, today){
+  const h=eosDate(hire); if(!h) return 0;
+  const e=eosDate(stop)||(today instanceof Date?today:new Date());
+  const days=Math.max(0,Math.round((e-h)/86400000));
+  return days/365.25;
+}
+function eosRatio(endType, years){
+  if(endType!=='resignation') return 1;
+  if(years<3) return 0;
+  if(years<5) return 0.5;
+  if(years<10) return 2/3;
+  return 1;
+}
+function computeEosRecord(rec, movements, today){
+  const salary=Math.max(n(rec&&rec.salary),0);
+  const daily=salary/26;
+  const years=eosYears(rec&&rec.hireDate, rec&&rec.stopDate, today);
+  const firstYears=Math.min(years,5), afterYears=Math.max(years-5,0);
+  const eosDays=firstYears*15+afterYears*26;
+  const cap=salary*18;
+  const eosGross=Math.min(eosDays*daily, cap);
+  const capped=eosDays*daily>cap&&cap>0;
+  const ratio=eosRatio(rec&&rec.endType, years);
+  const eosEntitled=eosGross*ratio;
+  const leaveAccruedDays=30*years;
+  const leaveTakenDays=Math.max(n(rec&&rec.leaveTakenDays),0);
+  const hasRemaining=rec&&rec.leaveRemainingDays!==''&&rec.leaveRemainingDays!=null&&+rec.leaveRemainingDays>0;
+  const leaveRemainingDays=hasRemaining?Math.max(n(rec.leaveRemainingDays),0):Math.max(leaveAccruedDays-leaveTakenDays,0);
+  const leaveAmount=leaveRemainingDays*daily;
+  const sumType=t=>(movements||[]).filter(m=>m.recordId===+(rec&&rec.id)&&m.type===t).reduce((a,m)=>a+Math.max(n(m.amount),0),0);
+  const eosPaid=sumType('رصيد مدفوع'), leavePaid=sumType('إجازة مدفوعة'), advances=sumType('مبالغ مقدمة');
+  const eosDue=Math.max(eosEntitled-eosPaid,0);
+  const leaveDue=Math.max(leaveAmount-leavePaid,0);
+  const totalBeforeAdvances=eosDue+leaveDue;
+  const totalDue=Math.max(totalBeforeAdvances-advances,0);
+  const overpaid=Math.max(eosPaid-eosEntitled,0)+Math.max(leavePaid-leaveAmount,0)+Math.max(advances-totalBeforeAdvances,0);
+  return { salary, daily, years, firstYears, afterYears, eosDays, cap, capped,
+    eosGross, ratio, eosEntitled, leaveAccruedDays, leaveTakenDays, leaveRemainingDays,
+    leaveAmount, eosPaid, leavePaid, advances, eosDue, leaveDue, totalDue, overpaid };
+}
+function eosStatement(rec, c){
+  const f=v=>(Math.round((+v||0)*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+  const typeLabel=rec.endType==='resignation'?'استقالة من عقد غير محدد المدة':rec.endType==='estimate'?'لسه شغال — تقدير حتى اليوم':'انتهاء عقد أو إنهاء من الشركة';
+  const ratioLabel=c.ratio===1?'كاملة':c.ratio===0?'لا شيء (استقالة قبل 3 سنوات)':c.ratio===0.5?'النصف (استقالة 3–5 سنوات)':'الثلثان (استقالة 5–10 سنوات)';
+  return [
+    `الموظف: ${rec.name||'—'}${rec.civilId?' | رقم مدني: '+rec.civilId:''}`,
+    `مدة الخدمة: من ${rec.hireDate||'—'} إلى ${rec.stopDate||'اليوم (لسه شغال)'} = ${c.years.toFixed(3)} سنة | ${typeLabel}`,
+    `آخر راتب شامل ${f(c.salary)} د.ك | أجر اليوم (÷ 26) = ${f(c.daily)} د.ك`,
+    `مكافأة نهاية الخدمة: أول ${c.firstYears.toFixed(3)} سنة × 15 يوماً${c.afterYears>0?` + ${c.afterYears.toFixed(3)} سنة × شهر (26 يوماً)`:''} = ${f(c.eosGross)} د.ك${c.capped?' (محدودة بحد أجر سنة ونصف)':''} | النسبة المستحقة: ${ratioLabel} = ${f(c.eosEntitled)} د.ك`,
+    `نهاية الخدمة المستحقة: ${f(c.eosEntitled)} − مدفوع ${f(c.eosPaid)} = ${f(c.eosDue)} د.ك`,
+    `الإجازات: مستحق متراكم ${c.leaveAccruedDays.toFixed(1)} يوم، متبقٍ فعلي ${c.leaveRemainingDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.leaveAmount)} د.ك − مدفوع ${f(c.leavePaid)} = ${f(c.leaveDue)} د.ك`,
+    `مبالغ مقدمة مخصومة: ${f(c.advances)} د.ك`,
+    `إجمالي المستحق: ${f(c.totalDue)} د.ك${c.overpaid>0?` | تنبيه: المدفوع أكبر من المستحق بـ ${f(c.overpaid)} د.ك (راجع القيود)`:''}`,
+  ].join('\n');
+}
+
+if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, buildReport, EOS_MOVE_TYPES, computeEosRecord, eosStatement, eosYears, eosRatio, ymIndex, ymFromIndex, LEGACY_KEYS };
