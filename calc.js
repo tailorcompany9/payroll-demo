@@ -75,6 +75,7 @@ function normalizeState(state, now){
     delete state.monthly[oldKey];
   }
   if(!Array.isArray(state.history)) state.history = [];
+  sanitizeCustom(state);const RULES=getRules(state);
   state.startMonth = startYm(state, now);
   state.months = autoMonthKeys(state, now);
   const chosen=validYms(state.statementMonths).filter(ym=>ym>=state.startMonth);
@@ -108,7 +109,7 @@ function normalizeState(state, now){
       const man=(state.monthly[ym]||{})[e.id];
       if(man&&man.bank!=null)bank=n(man.bank);
     }
-    return Math.round(Math.max(bank,0)/10)*10;
+    const rt=RULES.eosSalaryRound;return rt>0?Math.round(Math.max(bank,0)/rt)*rt:Math.max(bank,0);
   };
   const liveEmpIds=new Set();
   for(const e of state.employees){
@@ -146,7 +147,7 @@ function normalizeState(state, now){
     else if(m.type==='إجازة أخدها (أيام)'){
       const r=recById(m.recordId), days=m.amount;
       m.type='إجازات مدفوعة';
-      m.amount=Math.round(days*((r?+r.salary||0:0)/26)*1000)/1000;
+      m.amount=Math.round(days*((r?+r.salary||0:0)/RULES.eosDailyDivisor)*1000)/1000;
       m.note=(m.note?m.note+' — ':'')+'كانت إجازة أخدها '+days+' يوم';
     }
   }
@@ -156,11 +157,11 @@ function normalizeState(state, now){
     if(legacyTaken>0||legacyRemaining>0){
       let days=legacyTaken;
       if(legacyRemaining>0){
-        const accrued=30*eosYears(r.hireDate,r.stopDate,now instanceof Date?now:new Date());
+        const accrued=RULES.leaveDaysPerYear*eosYears(r.hireDate,r.stopDate,now instanceof Date?now:new Date());
         days=Math.max(days,Math.max(accrued-legacyRemaining,0));
       }
       if(days>0)eos.movements.push({id:Date.now()+eos.movements.length,recordId:r.id,
-        type:'إجازات مدفوعة',amount:Math.round(days*((+r.salary||0)/26)*1000)/1000,date:'',
+        type:'إجازات مدفوعة',amount:Math.round(days*((+r.salary||0)/RULES.eosDailyDivisor)*1000)/1000,date:'',
         note:'كانت أيام إجازة قديمة '+days+' يوم'});
       r.leaveTakenDays=0;r.leaveRemainingDays=0;
     }
@@ -168,6 +169,62 @@ function normalizeState(state, now){
   return state;
 }
 const MOVE_TYPES = ['أوفر تايم', 'مكافئات', 'إضافات اخري', 'غياب', 'اقامه', 'سلفه', 'خصومات', 'خصومات اخري', 'ما قبله'];
+/* ===== قواعد الحساب اللي كيرو يقدر يعدّلها بنفسه من صفحة «التخصيص
+   والحسابات» من غير مصمم. الافتراضي هو قانون العمل الكويتي الحالي،
+   وأي تعديل بيتحفظ في state.custom.rules وبيتعاين أثره قبل التطبيق. */
+const DEFAULT_RULES = {
+  absenceDivisor: 30,        // خصم يوم الغياب = الراتب ÷ الرقم ده
+  eosDailyDivisor: 26,       // أجر اليوم في نهاية الخدمة = الراتب ÷ الرقم ده
+  eosFirstYears: 5,          // أول كام سنة بسعر مختلف
+  eosFirstDays: 15,          // أيام مكافأة عن كل سنة من أول سنين
+  eosAfterDays: 26,         // أيام مكافأة عن كل سنة بعدها (شهر)
+  eosCapMonths: 18,          // الحد الأقصى للمكافأة: أجر كام شهر (سنة ونصف)
+  leaveDaysPerYear: 30,      // أيام الإجازة السنوية عن كل سنة خدمة
+  eosSalaryRound: 10,        // تقريب راتب نهاية الخدمة لأقرب رقم (0 = من غير تقريب)
+  resignT1: 3, resignT2: 5, resignT3: 10,          // حدود سنين الاستقالة
+  resignR0: 0, resignR1: 50, resignR2: 66.67, resignR3: 100, // النسب ٪
+};
+function sanitizeRules(raw){
+  const r={...DEFAULT_RULES};const src=(raw&&typeof raw==='object'&&!Array.isArray(raw))?raw:{};
+  const num=(k,min,max)=>{const v=parseFloat(src[k]);if(isFinite(v))r[k]=Math.min(max,Math.max(min,v));};
+  num('absenceDivisor',1,366);num('eosDailyDivisor',1,366);
+  num('eosFirstYears',0,50);num('eosFirstDays',0,366);num('eosAfterDays',0,366);
+  num('eosCapMonths',0,120);num('leaveDaysPerYear',0,366);num('eosSalaryRound',0,1000);
+  num('resignT1',0,50);num('resignT2',0,50);num('resignT3',0,50);
+  num('resignR0',0,100);num('resignR1',0,100);num('resignR2',0,100);num('resignR3',0,100);
+  // حدود الاستقالة لازم تبقى طالعة بالترتيب
+  r.resignT2=Math.max(r.resignT2,r.resignT1);r.resignT3=Math.max(r.resignT3,r.resignT2);
+  return r;
+}
+function getRules(state){return sanitizeRules(state&&state.custom&&state.custom.rules);}
+/* خانات إضافية يضيفها كيرو بنفسه: مكانها موظفين/رواتب شهرية/نهاية
+   خدمة، ونوعها رقم أو كلام، والرقمية الشهرية ممكن تتزود أو تتخصم
+   من «إجمالي ما له». الحذف إخفاء قابل للاسترجاع والقيم ما تتمسحش. */
+function sanitizeCustom(state){
+  if(!state.custom||typeof state.custom!=='object'||Array.isArray(state.custom))state.custom={};
+  const c=state.custom;
+  c.rules=sanitizeRules(c.rules);
+  if(c.prevRules)c.prevRules=sanitizeRules(c.prevRules);
+  if(!Array.isArray(c.fields))c.fields=[];
+  const seen=new Set();
+  c.fields=c.fields.filter(f=>f&&typeof f==='object'&&!Array.isArray(f)).map(f=>({
+    id:String(f.id||'').replace(/[^a-zA-Z0-9_-]/g,'')||('f'+Math.random().toString(36).slice(2,9)),
+    label:String(f.label||'خانة').slice(0,60),
+    place:['employee','monthly','eos'].includes(f.place)?f.place:'employee',
+    type:f.type==='text'?'text':'number',
+    effect:['add','subtract'].includes(f.effect)?f.effect:'none',
+    hidden:!!f.hidden, deleted:!!f.deleted,
+  })).filter(f=>{if(seen.has(f.id))return false;seen.add(f.id);return true});
+  if(!c.colLabels||typeof c.colLabels!=='object'||Array.isArray(c.colLabels))c.colLabels={};
+  for(const k of Object.keys(c.colLabels))c.colLabels[k]=String(c.colLabels[k]||'').slice(0,60);
+  if(!Array.isArray(c.hiddenCols))c.hiddenCols=[];
+  c.hiddenCols=[...new Set(c.hiddenCols.map(String))];
+  return c;
+}
+function customFieldsOf(state,place){
+  const fields=(state&&state.custom&&Array.isArray(state.custom.fields))?state.custom.fields:[];
+  return fields.filter(f=>!f.deleted&&!f.hidden&&(!place||f.place===place));
+}
 const n = (v) => (typeof v === 'number' && isFinite(v) ? v : parseFloat(v) || 0);
 
 // state: { employees:[], movements:[{id,date,empId,type,amount,note}], startMonth:'YYYY-MM', statementMonths:['YYYY-MM'],
@@ -178,6 +235,8 @@ function computeAll(state) {
   let cacheKey = null;
   try { cacheKey = currentYm() + '|' + JSON.stringify(state); } catch (e) { cacheKey = null; }
   if (cacheKey && _calcCache.key === cacheKey) return _calcCache.result;
+  const RULES=getRules(state);
+  const monthlyFields=customFieldsOf(state,'monthly');
   const result = {}; // monthKey -> { empId: row }
   let prev = null;
   // فهرس الحركات مرة واحدة: موظف|شهر|نوع -> مجموع، بدل مسح كل الحركات لكل خانة
@@ -206,8 +265,15 @@ function computeAll(state) {
       const sum = (type) => moveIndex.get(emp.id + '|' + month.key + '|' + type) || 0;
       const overtime = sum('أوفر تايم'), bonus = sum('مكافئات'), otherAdd = sum('إضافات اخري');
       const absenceDays = sum('غياب');
-      const absenceDed = (salary / 30) * absenceDays;
-      const totalDue = salary + rate1 * pieces + rate2 * model + overtime + bonus + otherAdd - absenceDed;
+      const absenceDed = (salary / RULES.absenceDivisor) * absenceDays;
+      const customVals={};let customAdd=0,customSub=0;
+      for(const f of monthlyFields){
+        const v=(man.custom||{})[f.id];
+        customVals[f.id]=f.type==='number'?n(v):String(v??'');
+        if(f.type==='number'&&f.effect==='add')customAdd+=n(v);
+        if(f.type==='number'&&f.effect==='subtract')customSub+=n(v);
+      }
+      const totalDue = salary + rate1 * pieces + rate2 * model + overtime + bonus + otherAdd - absenceDed + customAdd - customSub;
       const residence = sum('اقامه'), loan = sum('سلفه'), deductions = sum('خصومات'), otherDed = sum('خصومات اخري');
       // «ما قبله» يضاف في الشهر المسجل فيه: في أول شهر هو الرصيد الافتتاحي،
       // ولو اتسجل في شهر بعد كده يضاف على المترحّل بدل ما يتتجاهل بصمت
@@ -243,7 +309,7 @@ function computeAll(state) {
         empId: emp.id, name: emp.name, salary, rate1, rate2, pieces, model,
         overtime, bonus, otherAdd, absenceDays, absenceDed, totalDue,
         residence, loan, deductions, otherDed, prevBalance, totalOwed,
-        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, bankGross, travelDebtFrom, travelDebt, cash, remaining, kashf, traveling, notes: man.notes || '',
+        deduct, insurance, insDed, insBase, insYear, insDeductedYear, bank, bankGross, travelDebtFrom, travelDebt, cash, remaining, kashf, traveling, notes: man.notes || '', custom: customVals, customAdd, customSub,
       };
     }
     result[month.key] = rows;
@@ -374,27 +440,31 @@ function eosServiceBreakdown(hire, stop, today){
   const restDays=Math.max(0,Math.round((end-mAnchor)/86400000));
   return {days, years:Math.max(years,0), months:Math.max(months,0), restDays};
 }
-function eosRatio(endType, years){
+function eosRatio(endType, years, rules){
   if(endType!=='resignation') return 1;
-  if(years<3) return 0;
-  if(years<5) return 0.5;
-  if(years<10) return 2/3;
-  return 1;
+  const R=sanitizeRules(rules);
+  if(years<R.resignT1) return R.resignR0/100;
+  if(years<R.resignT2) return R.resignR1/100;
+  if(years<R.resignT3) return R.resignR2/100;
+  return R.resignR3/100;
 }
-function computeEosRecord(rec, movements, today){
+function computeEosRecord(rec, movements, today, rules){
+  // today ممكن تبقى {today, rules} عشان المعاينة قبل تطبيق قواعد جديدة
+  if(today&&typeof today==='object'&&!(today instanceof Date)){rules=today.rules;today=today.today;}
+  const R=sanitizeRules(rules);
   const salary=Math.max(n(rec&&rec.salary),0);
-  const daily=salary/26;
+  const daily=salary/R.eosDailyDivisor;
   const years=eosYears(rec&&rec.hireDate, rec&&rec.stopDate, today);
-  const firstYears=Math.min(years,5), afterYears=Math.max(years-5,0);
-  const eosDays=firstYears*15+afterYears*26;
-  const cap=salary*18;
+  const firstYears=Math.min(years,R.eosFirstYears), afterYears=Math.max(years-R.eosFirstYears,0);
+  const eosDays=firstYears*R.eosFirstDays+afterYears*R.eosAfterDays;
+  const cap=salary*R.eosCapMonths;
   const eosGross=Math.min(eosDays*daily, cap);
   const capped=eosDays*daily>cap&&cap>0;
-  const ratio=eosRatio(rec&&rec.endType, years);
+  const ratio=eosRatio(rec&&rec.endType, years, R);
   const eosEntitled=eosGross*ratio;
   const sumType=t=>(movements||[]).filter(m=>m.recordId===+(rec&&rec.id)&&m.type===t).reduce((a,m)=>a+Math.max(n(m.amount),0),0);
   // إجمالي رصيد إجازات (فلوس): 30 يوماً × سنين الخدمة × أجر اليوم.
-  const leaveAccruedDays=30*years;
+  const leaveAccruedDays=R.leaveDaysPerYear*years;
   const leaveAmount=leaveAccruedDays*daily;
   // عمليتين بس. الحركات القديمة (قبل v58) لو وصلت هنا من غير تطبيع
   // بتتحسب في مكانها الصح: «مبالغ مقدمة» مع «رصيد مدفوع»، و«إجازة
@@ -412,7 +482,7 @@ function computeEosRecord(rec, movements, today){
   const overpaid=Math.max(-remainingTotal,0);
   // تفاصيل البيان المنبثق: كل خطوة لوحدها
   const service=eosServiceBreakdown(rec&&rec.hireDate, rec&&rec.stopDate, today);
-  const firstDays=firstYears*15, afterDays=afterYears*26;
+  const firstDays=firstYears*R.eosFirstDays, afterDays=afterYears*R.eosAfterDays;
   const firstAmount=firstDays*daily, afterAmount=afterDays*daily;
   const eosBeforeCap=eosDays*daily;
   const leavePaidDays=daily>0?leavePaid/daily:0;
@@ -422,29 +492,30 @@ function computeEosRecord(rec, movements, today){
     eosPaid, leavePaid, advances:0, eosDue, leaveDue,
     totalEntitlements, paidTotal, remainingTotal, totalDue:remainingTotal, overpaid,
     service, firstDays, afterDays, firstAmount, afterAmount, eosBeforeCap,
-    leavePaidDays, leaveRemainingDays };
+    leavePaidDays, leaveRemainingDays, rules:R };
 }
-function eosStatement(rec, c){
+function eosStatement(rec, c, rules){
+  const R=sanitizeRules(rules||c.rules);
   const f=v=>(Math.round((+v||0)*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
   const typeLabel=rec.endType==='resignation'?'استقالة من عقد غير محدد المدة':rec.endType==='estimate'?'لسه شغال — تقدير حتى اليوم':'انتهاء عقد أو إنهاء من الشركة';
-  const ratioLabel=c.ratio===1?'كاملة':c.ratio===0?'لا شيء (استقالة قبل 3 سنوات)':c.ratio===0.5?'النصف (استقالة 3–5 سنوات)':'الثلثان (استقالة 5–10 سنوات)';
+  const ratioLabel='نسبة الاستقالة المستحقة '+(Math.round(c.ratio*10000)/100)+'٪ حسب حدود ونسب صفحة التخصيص';
   const s=c.service||{days:0,years:0,months:0,restDays:0};
   const lines=[
     `الموظف: ${rec.name||'—'}${rec.civilId?' | رقم مدني: '+rec.civilId:''}`,
     `مدة الخدمة: من ${rec.hireDate||'—'} إلى ${rec.stopDate||'اليوم (لسه شغال)'} = ${s.years} سنة و${s.months} شهر و${s.restDays} يوم (${s.days} يوم = ${c.years.toFixed(3)} سنة) | ${typeLabel}`,
     `آخر راتب شامل: ${f(c.salary)} د.ك (أساس المكافأة هو آخر أجر شامل، لا متوسط الرواتب القديمة؛ لو الراتب اتغير يتحدث الحساب على الجديد)`,
-    `أجر اليوم: ${f(c.salary)} ÷ 26 = ${f(c.daily)} د.ك`,
-    `أول 5 سنوات: ${c.firstYears.toFixed(3)} سنة × 15 يوماً = ${c.firstDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.firstAmount)} د.ك`,
+    `أجر اليوم: ${f(c.salary)} ÷ ${R.eosDailyDivisor} = ${f(c.daily)} د.ك`,
+    `أول ${R.eosFirstYears} سنوات: ${c.firstYears.toFixed(3)} سنة × ${R.eosFirstDays} يوماً = ${c.firstDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.firstAmount)} د.ك`,
   ];
-  if(c.afterYears>0)lines.push(`ما بعد الخمس سنوات: ${c.afterYears.toFixed(3)} سنة × شهر (26 يوماً) = ${c.afterDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.afterAmount)} د.ك`);
-  else lines.push(`ما بعد الخمس سنوات: لا شيء، الخدمة لسه ما عدتش 5 سنوات`);
+  if(c.afterYears>0)lines.push(`ما بعد أول ${R.eosFirstYears} سنوات: ${c.afterYears.toFixed(3)} سنة × ${R.eosAfterDays} يوماً = ${c.afterDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.afterAmount)} د.ك`);
+  else lines.push(`ما بعد أول ${R.eosFirstYears} سنوات: لا شيء، الخدمة لسه ما عدتش ${R.eosFirstYears} سنوات`);
   lines.push(`مجموع أيام المكافأة: ${c.eosDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.eosBeforeCap)} د.ك قبل الحد الأقصى`);
   lines.push(c.capped
-    ?`الحد الأقصى: أجر سنة ونصف = ${f(c.salary)} × 18 شهراً = ${f(c.cap)} د.ك — الحساب عداه، فالمكافأة اتحددت بالحد الأقصى ${f(c.eosGross)} د.ك`
-    :`الحد الأقصى: أجر سنة ونصف = ${f(c.salary)} × 18 شهراً = ${f(c.cap)} د.ك — الحساب ما عداش الحد، فالمكافأة ${f(c.eosGross)} د.ك`);
-  lines.push(`النسبة المستحقة: ${ratioLabel} — ${f(c.eosGross)} × ${c.ratio===1?'100٪':c.ratio===0?'0٪':c.ratio===0.5?'50٪':'الثلثان'} = إجمالي نهاية الخدمة ${f(c.eosTotal)} د.ك`);
+    ?`الحد الأقصى: أجر ${R.eosCapMonths} شهراً = ${f(c.salary)} × ${R.eosCapMonths} = ${f(c.cap)} د.ك — الحساب عداه، فالمكافأة اتحددت بالحد الأقصى ${f(c.eosGross)} د.ك`
+    :`الحد الأقصى: أجر ${R.eosCapMonths} شهراً = ${f(c.salary)} × ${R.eosCapMonths} = ${f(c.cap)} د.ك — الحساب ما عداش الحد، فالمكافأة ${f(c.eosGross)} د.ك`);
+  lines.push(`النسبة المستحقة: ${ratioLabel} — ${f(c.eosGross)} × ${Math.round(c.ratio*10000)/100}٪ = إجمالي نهاية الخدمة ${f(c.eosTotal)} د.ك`);
   lines.push(`نهاية خدمة مستحق: إجمالي نهاية الخدمة ${f(c.eosTotal)} − رصيد مدفوع ${f(c.eosPaid)} = ${f(c.eosDue)} د.ك`);
-  lines.push(`إجمالي رصيد إجازات: 30 يوماً × ${c.years.toFixed(3)} سنة = ${c.leaveAccruedDays.toFixed(1)} يوم × أجر اليوم ${f(c.daily)} = ${f(c.leaveTotal)} د.ك`);
+  lines.push(`إجمالي رصيد إجازات: ${R.leaveDaysPerYear} يوماً × ${c.years.toFixed(3)} سنة = ${c.leaveAccruedDays.toFixed(1)} يوم × أجر اليوم ${f(c.daily)} = ${f(c.leaveTotal)} د.ك`);
   lines.push(`رصيد إجازات مستحق: إجمالي رصيد إجازات ${f(c.leaveTotal)} − إجازات مدفوعة ${f(c.leavePaid)} د.ك (${c.leavePaidDays.toFixed(1)} يوم) = ${f(c.leaveDue)} د.ك، والمتبقي ${c.leaveRemainingDays.toFixed(1)} يوم`);
   lines.push(`إجمالي مستحقاته: ${f(c.eosTotal)} + ${f(c.leaveTotal)} = ${f(c.totalEntitlements)} د.ك`);
   lines.push(`المدفوع من مستحقاته: رصيد مدفوع ${f(c.eosPaid)} + إجازات مدفوعة ${f(c.leavePaid)} = ${f(c.paidTotal)} د.ك`);
@@ -452,4 +523,4 @@ function eosStatement(rec, c){
   return lines.join('\n');
 }
 
-if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, buildReport, EOS_MOVE_TYPES, computeEosRecord, eosStatement, eosYears, eosRatio, eosServiceBreakdown, ymIndex, ymFromIndex, LEGACY_KEYS };
+if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, buildReport, EOS_MOVE_TYPES, computeEosRecord, eosStatement, eosYears, eosRatio, eosServiceBreakdown, ymIndex, ymFromIndex, LEGACY_KEYS, DEFAULT_RULES, sanitizeRules, getRules, sanitizeCustom, customFieldsOf };

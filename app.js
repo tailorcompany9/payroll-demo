@@ -12,11 +12,11 @@ if(window.payrollAPI&&window.payrollAPI.mode)PAYROLL_CFG.mode=window.payrollAPI.
 const PAYROLL_SITE=(PAYROLL_CFG.siteUrl||'https://tailor-payroll-system.vercel.app').replace(/\/$/,'');
 const PAYROLL_API=(PAYROLL_CFG.apiBase||PAYROLL_SITE).replace(/\/$/,'');
 const PAYROLL_WEB='https://tailor-payroll-system.vercel.app/';
-const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v60/Payroll-Windows-Fixed-Setup-v60.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v60/Payroll-Mobile-Fixed-v60.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v60/Payroll-Flash-Portable-v60.zip'};
+const PAYROLL_DOWNLOADS={windows:'https://github.com/tailorcompany9/payroll-demo/releases/download/v61/Payroll-Windows-Fixed-Setup-v61.exe',android:'https://github.com/tailorcompany9/payroll-demo/releases/download/v61/Payroll-Mobile-Fixed-v61.apk',portable:'https://github.com/tailorcompany9/payroll-demo/releases/download/v61/Payroll-Flash-Portable-v61.zip'};
 function payrollDownloadButtons(){return `<div style="display:grid;gap:10px;margin:14px 0">
-<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 60 — يتثبت على سطح المكتب</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 60</a>
-<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 60</a></div>`}
+<a class="act" href="${PAYROLL_DOWNLOADS.windows}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج ويندوز إصدار 61 — يتثبت على سطح المكتب</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.android}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل برنامج أندرويد إصدار 61</a>
+<a class="act" href="${PAYROLL_DOWNLOADS.portable}" style="display:block;text-align:center;padding:14px;border-radius:12px;text-decoration:none;font-weight:900">⬇️ تنزيل البرنامج المحمول (الفلاشة) إصدار 61</a></div>`}
 function payrollSessionHeaders(){const t=localStorage.getItem('payroll-token');return t?{Authorization:'Bearer '+t}:{}}
 function payrollStateHeaders(){const t=PAYROLL_CFG.mode==='web'?(localStorage.getItem('payroll-token')||localStorage.getItem('payroll-sync-token')):(localStorage.getItem('payroll-sync-token')||localStorage.getItem('payroll-token'));return t?{Authorization:'Bearer '+t}:{}}
 function payrollAuthHeaders(){return payrollStateHeaders()}
@@ -36,7 +36,7 @@ function payrollBar(){
   if(PAYROLL_CFG.mode==='demo'){
     const bar=document.createElement('div');bar.id='payrollBar';
     bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#fff8e1;border-bottom:1px solid var(--line);font-size:14px;font-weight:800';
-    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 60، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
+    bar.innerHTML='🧪 نسخة تجريبية ببيانات وهمية — نفس شاشات وحسابات موقع الرواتب إصدار 61، والتعديلات بتتحفظ في متصفحك بس ومش بتروح لأي موقع.';
     document.querySelector('header')?.after(bar);return;
   }
   const bar=document.createElement('div');bar.id='payrollBar';
@@ -492,7 +492,7 @@ async function init(){
     normalizeState(state);curMonth=state.months.includes(currentYm())?currentYm():state.months[state.months.length-1];stmtEmp=state.employees[0]?.id;applySettings();renderNav();payrollBar();render();payrollAutoDaily();
   }catch(e){payrollLoadError('تعذر تحميل بيانات الرواتب من الموقع. اتأكد من النت وحاول تاني.')}
 }
-const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['reports','📊 تقارير'],['eos','🏁 نهاية الخدمة والإجازات'],['export','📥 تنزيل إكسيل والبيانات'],['settings','⚙️ الإعدادات']];
+const PAGES=[['home','🏠 الرئيسية'],['employees','👥 الموظفون'],['movements','📅 الحركات اليومية'],['payroll','💰 الرواتب الشهرية'],['loans','💵 السلف'],['statement','🧾 كشف حساب'],['reports','📊 تقارير'],['eos','🏁 نهاية الخدمة والإجازات'],['customize','🛠️ التخصيص والحسابات'],['export','📥 تنزيل إكسيل والبيانات'],['settings','⚙️ الإعدادات']];
 function renderNav(){const cur=PAGES.find(([k])=>k===page);$('#nav').innerHTML=`<div class="navdrop"><button class="navtoggle" onclick="toggleNav(event)" aria-haspopup="true">☰ ${cur?cur[1]:''} ▾</button><div class="navmenu" id="navMenu">${PAGES.map(([k,l])=>`<button class="${page===k?'active':''}" onclick="go('${k}')">${l}</button>`).join('')}</div></div>`}
 function toggleNav(e){e.stopPropagation();$('#navMenu')?.classList.toggle('open')}
 document.addEventListener('click',e=>{if(!e.target.closest('.navdrop'))$('#navMenu')?.classList.remove('open')});
@@ -504,7 +504,7 @@ function realEmps(){return state.employees.filter(isRealEmp)}
    ويختفي من كشوف الشهور اللي بعده، وبياناته وحركاته ما تتمسحش */
 function empActiveIn(e,ym){return isRealEmp(e)&&(!e.lastMonth||ym<=e.lastMonth)}
 function realEmpsIn(ym){return state.employees.filter(e=>empActiveIn(e,ym))}
-function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,reports:pgReports,eos:pgEos,export:pgExport,settings:pgSettings})[page]()}
+function render(){if(document.body)document.body.dataset.page=page;({home:pgHome,employees:pgEmployees,movements:pgMovements,payroll:pgPayroll,loans:pgLoans,statement:pgStatement,reports:pgReports,eos:pgEos,customize:pgCustomize,export:pgExport,settings:pgSettings})[page]()}
 /* شريط سحب يمين/يسار ثابت أسفل الشاشة دايماً أثناء وجود الجدول
    العريض في الشاشة، متزامن مع سحب الجدول نفسه، من غير ما تنزل
    لآخر الصفحة عشان تلاقيه. */
@@ -719,7 +719,7 @@ function pgHome(){
 
 /* ---------- الموظفون ---------- */
 function empList(){const q=search.trim();return state.employees.filter(e=>(!q||e.name.includes(q)||(e.dept||'').includes(q)||(e.job||'').includes(q))&&(!deptFilter||(e.dept||'').trim()===deptFilter))}
-function empRows(){return empList().map(e=>`<tr><td>${e.id}</td><td class="name" style="cursor:pointer" title="اضغط لعرض تعديلات الموظف" onclick="empHistory(${e.id})">${esc(e.name)}${e.lastMonth?`<div style="color:#c0392b;font-size:12.5px;font-weight:700">آخر شهر داوم فيه: ${makeMonth(e.lastMonth).label}</div>`:''}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td class="${payCellClass('insurance',e.insurance)}">${fmt(e.insurance)}</td>
+function empRows(){const cf=custFields('employee');return empList().map(e=>`<tr><td>${e.id}</td><td class="name" style="cursor:pointer" title="اضغط لعرض تعديلات الموظف" onclick="empHistory(${e.id})">${esc(e.name)}${e.lastMonth?`<div style="color:#c0392b;font-size:12.5px;font-weight:700">آخر شهر داوم فيه: ${makeMonth(e.lastMonth).label}</div>`:''}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td class="${payCellClass('insurance',e.insurance)}">${fmt(e.insurance)}</td>${cf.map(f=>`<td>${custValCell((e.custom||{})[f.id],f.type)}</td>`).join('')}
   <td style="white-space:nowrap"><button class="ghost" onclick="empForm(${e.id})">تعديل</button> <button class="danger" onclick="delEmp(${e.id})">${e.lastMonth?'تعديل آخر شهر':'حذف'}</button></td></tr>`).join('')}
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updateEmpRows(){const b=$('#empRows');if(b)b.innerHTML=empRows();const c=$('#empCount');if(c)c.textContent=empList().length+' موظف'}
@@ -729,7 +729,7 @@ function pgEmployees(){
   <div class="toolbar"><input type="search" placeholder="ابحث بالاسم أو القسم أو الوظيفة…" value="${esc(search)}" oninput="search=this.value;updateEmpRows()">
   <select onchange="deptFilter=this.value;updateEmpRows()"><option value="">كل الأقسام</option>${depts.map(d=>`<option ${deptFilter===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
   <button class="act" onclick="empForm()">➕ موظف جديد</button><button class="ghost" onclick="document.querySelector('#empImportFile').click()">📥 استيراد إكسيل</button><input id="empImportFile" type="file" accept=".xlsx,.csv" style="display:none" onchange="importEmployeesFile(this)"><span id="empCount">${empList().length} موظف</span></div>
-  <div class="tblwrap"><table><thead><tr><th>#</th><th>اسم الموظف</th><th>القسم</th><th>الوظيفة</th><th>نوع الأجر</th><th>الراتب الثابت</th><th>قطعة 1</th><th>قطعة 2</th><th>البنك</th><th>التأمين</th><th></th></tr></thead>
+  <div class="tblwrap"><table><thead><tr><th>#</th><th>اسم الموظف</th><th>القسم</th><th>الوظيفة</th><th>نوع الأجر</th><th>الراتب الثابت</th><th>قطعة 1</th><th>قطعة 2</th><th>البنك</th><th>التأمين</th>${custFields('employee').map(f=>`<th>${esc(f.label)}</th>`).join('')}<th></th></tr></thead>
   <tbody id="empRows">${empRows()}</tbody></table></div>`;
 }
 /* ---------- استيراد بيانات الموظفين من شيت إكسيل ----------
@@ -868,6 +868,7 @@ function empForm(id){
   dlg.innerHTML=`<h2>${id?'تعديل موظف':'موظف جديد'}</h2><form class="grid" method="dialog" onsubmit="saveEmp(event,${id||0})">
   ${[['name','اسم الموظف','text'],['dept','القسم','text'],['job','الوظيفة','text'],['type','نوع الأجر (ثابت / قطعة / ثابت + عموله)','text'],['salary','الراتب الثابت','number'],['rate1','قطعة 1','number'],['rate2','قطعة 2','number'],['bank','البنك','number'],['insurance','التأمين','number']]
     .map(([k,l,t])=>`<label>${l}<input name="${k}" type="${t}" step="any" ${t==='number'?'min="0" inputmode="decimal"':''} ${k==='dept'?'list="deptList"':k==='job'?'list="jobList"':k==='type'?'list="typeList"':''} value="${esc(e[k])}" ${k==='name'?'required':''} ${id&&['salary','rate1','rate2','bank','insurance'].includes(k)?'disabled':''}></label>`).join('')}
+  ${custFields('employee').map(f=>`<label>${esc(f.label)}<input name="cf_${f.id}" type="${f.type==='number'?'number':'text'}" step="any" value="${esc((e.custom||{})[f.id]??'')}"></label>`).join('')}
   <datalist id="deptList">${[...new Set(state.employees.map(x=>(x.dept||'').trim()).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
   <datalist id="jobList">${[...new Set(state.employees.map(x=>(x.job||'').trim()).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
   <datalist id="typeList"><option value="ثابت"><option value="قطعه"><option value="ثابت + عموله"></datalist>
@@ -884,14 +885,15 @@ function saveEmp(ev,id){
   const oldName=id?state.employees.find(x=>x.id===id)?.name:'';
   if((!id||d.name!==String(oldName||'').trim())&&state.employees.some(x=>x.id!==id&&x.name.trim()===d.name)){
     alert(tr('الاسم ده مسجل لموظف تاني، ولازم كل اسم يبقى مختلف عشان الحسابات وكشف الحساب والإكسيل ما يتلخبطوش'));return}
+  const cfVals={};for(const f of custFields('employee')){const v=d['cf_'+f.id];delete d['cf_'+f.id];cfVals[f.id]=f.type==='number'?(parseFloat(v)||0):String(v||'').trim()}
   if(id){
-    const e=state.employees.find(x=>x.id===id);
+    const e=state.employees.find(x=>x.id===id);e.custom={...(e.custom||{}),...cfVals};
     for(const k of Object.keys(d)) if(String(e[k]??'')!==String(d[k]??''))
       logEdit(id,`تعديل ${EMP_LABELS[k]||k}: من «${e[k]??''}» إلى «${d[k]??''}»`);
     Object.assign(e,d);
   } else {
     const nid=Math.max(0,...state.employees.map(x=>x.id))+1;
-    state.employees.push({id:nid,...d});
+    state.employees.push({id:nid,...d,custom:cfVals});
     logEdit(nid,'إضافة الموظف');
   }
   $('#dlg').close();save();pgEmployees();
@@ -1082,12 +1084,14 @@ function visiblePayEmps(rows){const q=normAr(search);return state.employees.filt
   &&(!q||normAr(e.name).includes(q)||String(r.kashf||'').includes(q))
   &&(!kashfFilter||(kashfFilter==='__none'?!String(r.kashf||'').trim():String(r.kashf||'').trim()===kashfFilter))
   &&passColFilters('payroll',e,rows)})}
-function payRows(rows){return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${COLS.map(([k])=>GUARDED[k]
+function payRows(rows){const mf=custFields('monthly');return visiblePayEmps(rows).map(e=>{const r=rows[e.id];const ed=editingPayEmp===e.id;return `<tr>${empNameCell(e)}${visibleCols().map(([k])=>GUARDED[k]
     ?(ed?`<td class="${payCellClass(k,r[k])}"><input type="number" step="any" min="0" inputmode="decimal" data-pay-emp="${e.id}" data-pay-key="${k}" value="${k==='insurance'?(r.insBase??''):k==='bank'?(r.bankGross??r.bank??''):(r[k]??'')}"></td>`
         :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`)
     :EDITABLE[k]
     ?`<td><input type="number" step="${k==='pieces'||k==='model'?'1':'any'}" min="0" inputmode="${k==='pieces'||k==='model'?'numeric':'decimal'}" data-pay-input="${e.id}:${k}" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
-    :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}
+    :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}${mf.map(f=>f.type==='number'
+      ?`<td><input type="number" step="any" inputmode="decimal" value="${(r.custom||{})[f.id]||''}" onchange="setMonthlyCustom(${e.id},'${f.id}',this.value)"></td>`
+      :`<td><input class="wide" value="${esc((r.custom||{})[f.id]||'')}" onchange="setMonthlyCustom(${e.id},'${f.id}',this.value)"></td>`).join('')}
     <td><input placeholder="رقم الكشف" data-pay-input="${e.id}:kashf" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" data-pay-input="${e.id}:notes" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap;margin-inline-end:6px"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'':'checked'} ${ed?`data-pay-present="${e.id}"`:`onchange="setTraveling(${e.id},!this.checked)"`}> ${r.traveling?'✈️ مسافر':'مداوم'}</label>${r.traveling?`<button class="ghost" style="padding:4px 8px;margin-inline-end:6px" title="تعديل شهر بداية حساب مديونية السفر" onclick="editTravelDebtFrom(${e.id})">${r.travelDebtFrom?'مديونية من '+makeMonth(r.travelDebtFrom).label:'حدد شهر المديونية'}</button>`:''}${ed
     ?`<button class="act" onclick="savePayEdit(${e.id})">حفظ</button> <button class="ghost" onclick="cancelPayEdit()">إلغاء</button>`
     :`<button class="ghost" onclick="startPayEdit(${e.id})">تعديل</button>`}</td></tr>`}).join('')}
@@ -1139,7 +1143,8 @@ function payTotalsRow(rows){
   const subset={};for(const e of visiblePayEmps(rows))subset[e.id]=rows[e.id];
   const t=monthTotals(subset);
   const travelers=visiblePayEmps(rows).filter(e=>rows[e.id].traveling).length;
-  return `<tr><td class="name">الإجمالي</td>${COLS.map(([k])=>`<td class="${payCellClass(k,t[k]||0)}">${fmt(t[k]||0)}</td>`).join('')}<td></td><td></td><td>✈️ ${travelers} مسافر</td></tr>`;
+  const mf=custFields('monthly');
+  return `<tr><td class="name">الإجمالي</td>${visibleCols().map(([k])=>`<td class="${payCellClass(k,t[k]||0)}">${fmt(t[k]||0)}</td>`).join('')}${mf.map(f=>`<td>${f.type==='number'?fmt(visiblePayEmps(rows).reduce((a,e)=>a+(((rows[e.id].custom||{})[f.id])||0),0)):''}</td>`).join('')}<td></td><td></td><td>✈️ ${travelers} مسافر</td></tr>`;
 }
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
@@ -1171,7 +1176,7 @@ function pgPayroll(){
   <input type="search" placeholder="🔍 ابحث بالاسم…" aria-label="بحث بالاسم في الرواتب الشهرية" style="flex:1 1 260px;font-size:calc(var(--fs)*1.02);font-weight:600" value="${esc(search)}" oninput="search=this.value;updatePayRows()">
   <select id="kashfSelect" aria-label="تصفية برقم الكشف" onchange="kashfFilter=this.value;updatePayRows()">${kashfOptions(rows)}</select>
   <button class="ghost" onclick="payrollPrintPreview()">🖨 طباعة</button>${clearAllBtn('payroll')}</div>
-  <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${COLS.map(c=>fbtn('payroll',c[0],c[1])).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل <button type="button" class="fbtn${colFilters.payroll.traveling?' on':''}" title="فلتر مداوم / مسافر" onclick="openColFilter('payroll','traveling','مداوم / مسافر')">▼</button></th></tr></thead>
+  <div class="tblwrap"><table><thead><tr>${fbtn('payroll','name','الاسم')}${visibleCols().map(c=>fbtn('payroll',c[0],colLabel(c[0],c[1]))).join('')}${custFields('monthly').map(f=>`<th>${esc(f.label)}${f.effect==='add'?' (+)':f.effect==='subtract'?' (−)':''}</th>`).join('')}${fbtn('payroll','kashf','رقم الكشف')}${fbtn('payroll','notes','ملاحظات')}<th>تعديل <button type="button" class="fbtn${colFilters.payroll.traveling?' on':''}" title="فلتر مداوم / مسافر" onclick="openColFilter('payroll','traveling','مداوم / مسافر')">▼</button></th></tr></thead>
   <tbody id="payRows">${payRows(rows)}</tbody>
   <tfoot id="payTotals">${payTotalsRow(rows)}</tfoot></table></div>
   <div id="printSheet" class="printsheet">${printSheet(rows)}</div>`;
@@ -1205,6 +1210,16 @@ function setMonthly(empId,key,val){
   const sm=$('#kashfSummary');if(sm)sm.innerHTML=kashfSummary(rows);
   const ps=$('#printSheet');if(ps)ps.innerHTML=printSheet(rows);
   if(key==='kashf')updatePayRows();
+}
+function setMonthlyCustom(empId,fid,val){
+  const f=custFields('monthly').find(x=>x.id===fid);if(!f)return;
+  state.monthly[curMonth]=state.monthly[curMonth]||{};
+  state.monthly[curMonth][empId]=state.monthly[curMonth][empId]||{};
+  const man=state.monthly[curMonth][empId];man.custom=man.custom||{};
+  if(val===''||val==null)delete man.custom[fid];
+  else man.custom[fid]=f.type==='number'?(parseFloat(val)||0):String(val).trim();
+  logEdit(empId,`تعديل خانة «${f.label}» في ${makeMonth(curMonth).label} إلى ${f.type==='number'?fmt(man.custom[fid]||0):'«'+(man.custom[fid]||'')+'»'}`);
+  save();updatePayRows();
 }
 
 
@@ -1527,8 +1542,8 @@ function pgStatement(){
   <button class="ghost" onclick="stmtColsForm()">🖨 خانات الطباعة</button>
   <button class="ghost" onclick="payrollPrintPreview()">🖨 طباعة</button>${monthsBtn()}</div>
   ${(()=>{const r=all[curMonth]?.[stmtEmp]||{};return r.traveling||r.travelDebtFrom?`<div class="panel" style="padding:10px 14px;margin-bottom:10px">✈️ ${r.traveling?'مسافر حالياً':'كان مسافراً'} — ${r.travelDebtFrom?'مديونية السفر تُحسب من شهر <b>'+makeMonth(r.travelDebtFrom).label+'</b>':'لسه ما اتحددش شهر بداية حساب مديونية السفر'}${r.traveling?` <button class="ghost" style="padding:4px 10px" onclick="editTravelDebtFrom(${stmtEmp})">تعديل شهر بداية المديونية</button>`:''}</div>`:''})()}
-  <div class="tblwrap"><table><thead><tr><th>الشهر</th><th>رقم الكشف</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
-  <tbody>${stmtEmp==null?`<tr><td colspan="${COLS.length+2}">لا يوجد موظفون بعد — ضيف موظف أو استورد إكسيل من صفحة الموظفين</td></tr>`:stmtVisibleMonths().map(m=>{const r=all[m.key]?.[stmtEmp]||{};return `<tr><td class="name">${m.label}</td><td>${esc(r.kashf||'—')}</td>${COLS.map(([k])=>`<td class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
+  <div class="tblwrap"><table><thead><tr><th>الشهر</th><th>رقم الكشف</th>${visibleCols().map(c=>`<th>${esc(colLabel(c[0],c[1]))}</th>`).join('')}</tr></thead>
+  <tbody>${stmtEmp==null?`<tr><td colspan="${visibleCols().length+2}">لا يوجد موظفون بعد — ضيف موظف أو استورد إكسيل من صفحة الموظفين</td></tr>`:stmtVisibleMonths().map(m=>{const r=all[m.key]?.[stmtEmp]||{};return `<tr><td class="name">${m.label}</td><td>${esc(r.kashf||'—')}</td>${visibleCols().map(([k])=>`<td class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
   <div class="printsheet">${stmtPrintSheet(all)}</div>`;
 }
 
@@ -1538,6 +1553,11 @@ const DEFAULT_TITLE=document.querySelector('header h1')?.textContent||'برنا�
 const FONTS=[["'Segoe UI',Tahoma,Arial,sans-serif",'Segoe UI'],["Tahoma,Arial,sans-serif",'Tahoma'],["Arial,sans-serif",'Arial'],["'Traditional Arabic','Times New Roman',serif",'Traditional Arabic'],["'Simplified Arabic',Tahoma,sans-serif",'Simplified Arabic'],["Georgia,'Times New Roman',serif",'Georgia']];
 const COLOR_PRESETS=['#0b6b4f','#1d4ed8','#7c3aed','#b45309','#be123c','#0f766e','#334155','#a16207'];
 function settings(){if(!state)return{};state.settings=state.settings||{};return state.settings}
+function cust(){sanitizeCustom(state);return state.custom}
+function custFields(place){return customFieldsOf(state,place)}
+function colLabel(k,def){return (cust().colLabels||{})[k]||def}
+function visibleCols(){const h=new Set(cust().hiddenCols||[]);return COLS.filter(([k])=>!h.has(k))}
+function custValCell(v,type){return type==='number'?fmt(v||0):esc(v||'—')}
 const I18N={
 'برنامج الرواتب — تجريبي':'Payroll Program — Demo','برنامج الرواتب':'Payroll Program',
 'نسخة تجريبية ببيانات وهمية للتجربة فقط — البرنامج الأصلي على الويندوز ببياناتك الحقيقية':'Demo with fake data for trying only — the real program on Windows has your real data',
@@ -1664,7 +1684,7 @@ function resetSettings(){state.settings={};save();applySettings();renderNav();re
 let eosSel=null, eosSearch='', eosSort='name', eosSortDir=1;
 let eosMoveSearch='', eosMoveSort='date', eosMoveSortDir=-1;
 function eosData(){ if(!state.endOfService)state.endOfService={records:[],movements:[]}; return state.endOfService; }
-function eosAllRows(){const d=eosData();return d.records.map(r=>({r,c:computeEosRecord(r,d.movements)}));}
+function eosAllRows(){const d=eosData();const R=getRules(state);return d.records.map(r=>({r,c:computeEosRecord(r,d.movements,{rules:R})}));}
 function eosAllMoves(){const d=eosData();return d.movements.map(m=>({...m,name:d.records.find(x=>x.id===m.recordId)?.name||'—'}));}
 const EOS_SORTS=[['name','الاسم'],['totalEntitlements','إجمالي مستحقاته'],['remainingTotal','باقي مستحقاته'],['eosDue','نهاية خدمة مستحق'],['eosTotal','إجمالي نهاية الخدمة'],['leaveDue','رصيد إجازات مستحق'],['salary','آخر راتب شامل'],['hireDate','تاريخ التعيين']];
 function eosVisibleRows(){
@@ -1698,7 +1718,7 @@ function eosRowsHtml(rows){
     <td>${fmt(c.salary)}</td><td>${fmt(c.eosTotal)}</td><td>${fmt(c.eosPaid)}</td><td><b>${fmt(c.eosDue)}</b></td>
     <td>${fmt(c.leaveTotal)}</td><td>${fmt(c.leavePaid)}</td><td><b>${fmt(c.leaveDue)}</b></td>
     <td>${fmt(c.totalEntitlements)}</td><td>${fmt(c.paidTotal)}</td>
-    <td class="${c.overpaid>0?'neg':''}"><b>${fmt(c.remainingTotal)}</b>${c.overpaid>0?'<br>⚠️ مدفوع أكبر':''}</td>
+    <td class="${c.overpaid>0?'neg':''}"><b>${fmt(c.remainingTotal)}</b>${c.overpaid>0?'<br>⚠️ مدفوع أكبر':''}</td>${custFields('eos').map(f=>`<td>${custValCell((r.custom||{})[f.id],f.type)}</td>`).join('')}
     <td class="actcell"><button class="ghost" onclick="eosStatementPopup(${r.id})">🧾 بيان</button>
     <button class="ghost" onclick="eosForm(${r.id})">✏️ تعديل</button>
     <button class="ghost" onclick="eosMoveForm(${r.id})">➕ حركة</button>
@@ -1709,7 +1729,7 @@ function eosFootHtml(rows){
   return `<tr><td class="name">الإجمالي (${rows.length} موظف)</td><td colspan="5"></td>
     <td>${fmt(tot('eosTotal'))}</td><td>${fmt(tot('eosPaid'))}</td><td>${fmt(tot('eosDue'))}</td>
     <td>${fmt(tot('leaveTotal'))}</td><td>${fmt(tot('leavePaid'))}</td><td>${fmt(tot('leaveDue'))}</td>
-    <td>${fmt(tot('totalEntitlements'))}</td><td>${fmt(tot('paidTotal'))}</td><td>${fmt(tot('remainingTotal'))}</td><td></td></tr>`;}
+    <td>${fmt(tot('totalEntitlements'))}</td><td>${fmt(tot('paidTotal'))}</td><td>${fmt(tot('remainingTotal'))}</td>${custFields('eos').map(()=>'<td></td>').join('')}<td></td></tr>`;}
 function eosPrintHtml(rows){
   const tot=k=>rows.reduce((a,x)=>a+(x.c[k]||0),0);
   const sel=rows.find(x=>x.r.id===eosSel);
@@ -1761,7 +1781,7 @@ function pgEos(){
     ${fbtn('eos','name','اسم الموظف')}${fbtn('eos','civilId','رقم مدني')}${fbtn('eos','hireDate','تاريخ التعيين')}${fbtn('eos','stopDate','تاريخ التوقف')}${fbtn('eos','endType','نوع الانتهاء')}
     ${fbtn('eos','salary','آخر راتب شامل')}${fbtn('eos','eosTotal','إجمالي نهاية الخدمة')}${fbtn('eos','eosPaid','رصيد مدفوع')}${fbtn('eos','eosDue','نهاية خدمة مستحق')}
     ${fbtn('eos','leaveTotal','إجمالي رصيد إجازات')}${fbtn('eos','leavePaid','إجازات مدفوعة')}${fbtn('eos','leaveDue','رصيد إجازات مستحق')}
-    ${fbtn('eos','totalEntitlements','إجمالي مستحقاته')}${fbtn('eos','paidTotal','المدفوع من مستحقاته')}${fbtn('eos','remainingTotal','باقي مستحقاته')}<th>إجراءات</th>
+    ${fbtn('eos','totalEntitlements','إجمالي مستحقاته')}${fbtn('eos','paidTotal','المدفوع من مستحقاته')}${fbtn('eos','remainingTotal','باقي مستحقاته')}${custFields('eos').map(f=>`<th>${esc(f.label)}</th>`).join('')}<th>إجراءات</th>
   </tr></thead><tbody id="eosRows">${eosRowsHtml(rows)}
   </tbody><tfoot id="eosFoot">${eosFootHtml(rows)}</tfoot></table></div>
   <div class="panel"><h2>حركات المدفوع</h2>
@@ -1785,10 +1805,10 @@ function pgEos(){
 function eosStatementPopup(id){
   const d=eosData();const r=d.records.find(x=>x.id===id);if(!r)return;
   eosSel=id;
-  const c=computeEosRecord(r,d.movements);
+  const c=computeEosRecord(r,d.movements,{rules:getRules(state)});
   const s=c.service;
   const typeLabel=r.endType==='resignation'?'استقالة من عقد غير محدد المدة':r.endType==='estimate'?'لسه شغال — تقدير حتى اليوم':'انتهاء عقد أو إنهاء من الشركة';
-  const ratioLabel=c.ratio===1?'كاملة 100٪':c.ratio===0?'لا شيء 0٪ (استقالة قبل 3 سنوات)':c.ratio===0.5?'النصف 50٪ (استقالة 3–5 سنوات)':'الثلثان (استقالة 5–10 سنوات)';
+  const R=getRules(state);const ratioLabel=(Math.round(c.ratio*10000)/100)+'٪ حسب قواعد صفحة التخصيص';
   const row=(k,v,bold)=>`<div style="display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)"><span>${k}</span><b style="white-space:nowrap;${bold?'font-size:1.12em':''}">${v}</b></div>`;
   const sec=t=>`<h3 style="margin:18px 0 4px;color:var(--brand)">${t}</h3>`;
   const dlg=$('#dlg');
@@ -1802,20 +1822,20 @@ function eosStatementPopup(id){
   ${row('بالأيام والسنين',`${s.days} يوم = ${c.years.toFixed(3)} سنة`)}
   ${sec('الراتب وأجر اليوم')}
   ${row('آخر راتب شامل (أساس المكافأة)',fmt(c.salary)+' د.ك')}
-  ${row('أجر اليوم = الراتب ÷ 26',fmt(c.salary)+' ÷ 26 = '+fmt(c.daily)+' د.ك',1)}
+  ${row('أجر اليوم = الراتب ÷ '+R.eosDailyDivisor,fmt(c.salary)+' ÷ '+R.eosDailyDivisor+' = '+fmt(c.daily)+' د.ك',1)}
   ${sec('حساب مكافأة نهاية الخدمة')}
-  ${row('أول 5 سنوات',`${c.firstYears.toFixed(3)} سنة × 15 يوماً = ${c.firstDays.toFixed(1)} يوم`)}
+  ${row('أول '+R.eosFirstYears+' سنوات',`${c.firstYears.toFixed(3)} سنة × ${R.eosFirstDays} يوماً = ${c.firstDays.toFixed(1)} يوم`)}
   ${row('حساب أول خمسة',`${c.firstDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.firstAmount)} د.ك`,1)}
-  ${c.afterYears>0?row('ما بعد الخمس سنوات',`${c.afterYears.toFixed(3)} سنة × شهر (26 يوماً) = ${c.afterDays.toFixed(1)} يوم`)+row('حساب ما بعد الخمسة',`${c.afterDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.afterAmount)} د.ك`,1):row('ما بعد الخمس سنوات','لا شيء — الخدمة لسه ما عدتش 5 سنوات')}
+  ${c.afterYears>0?row('ما بعد أول '+R.eosFirstYears+' سنوات',`${c.afterYears.toFixed(3)} سنة × ${R.eosAfterDays} يوماً = ${c.afterDays.toFixed(1)} يوم`)+row('حساب ما بعد الخمسة',`${c.afterDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.afterAmount)} د.ك`,1):row('ما بعد أول '+R.eosFirstYears+' سنوات','لا شيء — الخدمة لسه ما عدتش '+R.eosFirstYears+' سنوات')}
   ${row('مجموع أيام المكافأة',`${c.eosDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.eosBeforeCap)} د.ك`)}
-  ${row('الحد الأقصى (أجر سنة ونصف)',fmt(c.salary)+' × 18 شهراً = '+fmt(c.cap)+' د.ك'+(c.capped?' — الحساب عداه فاتحددت بيه':' — الحساب ما عداش الحد'))}
+  ${row('الحد الأقصى (أجر '+R.eosCapMonths+' شهراً)',fmt(c.salary)+' × '+R.eosCapMonths+' = '+fmt(c.cap)+' د.ك'+(c.capped?' — الحساب عداه فاتحددت بيه':' — الحساب ما عداش الحد'))}
   ${row('المكافأة قبل النسبة',fmt(c.eosGross)+' د.ك')}
   ${row('النسبة المستحقة',ratioLabel)}
   ${row('إجمالي نهاية الخدمة',fmt(c.eosTotal)+' د.ك',1)}
   ${row('رصيد مدفوع (اللي دفعته أول بأول)','− '+fmt(c.eosPaid)+' د.ك')}
   ${row('نهاية خدمة مستحق',fmt(c.eosDue)+' د.ك',1)}
   ${sec('حساب الإجازات')}
-  ${row('الإجازة المستحقة بالأيام',`30 يوماً × ${c.years.toFixed(3)} سنة = ${c.leaveAccruedDays.toFixed(1)} يوم`)}
+  ${row('الإجازة المستحقة بالأيام',`${R.leaveDaysPerYear} يوماً × ${c.years.toFixed(3)} سنة = ${c.leaveAccruedDays.toFixed(1)} يوم`)}
   ${row('إجمالي رصيد إجازات بالفلوس',`${c.leaveAccruedDays.toFixed(1)} يوم × ${fmt(c.daily)} = ${fmt(c.leaveTotal)} د.ك`,1)}
   ${row('إجازات مدفوعة','− '+fmt(c.leavePaid)+' د.ك ('+c.leavePaidDays.toFixed(1)+' يوم)')}
   ${row('رصيد إجازات مستحق',fmt(c.leaveDue)+' د.ك — المتبقي '+c.leaveRemainingDays.toFixed(1)+' يوم',1)}
@@ -1834,7 +1854,7 @@ function eosStatementPopup(id){
 function eosPrintEmployee(id){
   const d=eosData();const r=d.records.find(x=>x.id===id);if(!r)return;
   eosSel=id;
-  const c=computeEosRecord(r,d.movements);
+  const c=computeEosRecord(r,d.movements,{rules:getRules(state)});
   const moves=d.movements.filter(m=>m.recordId===id).slice()
     .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
   const sum=t=>moves.filter(m=>m.type===t).reduce((a,m)=>a+(+m.amount||0),0);
@@ -1879,6 +1899,7 @@ function eosForm(id){
     <option value="resignation" ${r.endType==='resignation'?'selected':''}>استقالة من عقد غير محدد المدة</option>
     <option value="estimate" ${r.endType==='estimate'||!r.endType?'selected':''}>لسه شغال — تقدير</option></select></label>
   <label>آخر راتب شامل (د.ك)${r.empId?' — من البنك مقرباً لأقرب 10':''}<input name="salary" type="number" step="0.001" min="0" ${r.empId?'disabled':'required'} value="${r.salary??''}"></label>
+  ${custFields('eos').map(f=>`<label>${esc(f.label)}<input name="cf_${f.id}" type="${f.type==='number'?'number':'text'}" step="any" value="${esc((r.custom||{})[f.id]??'')}"></label>`).join('')}
   <p style="line-height:1.9;margin:0">نهاية الخدمة والإجازة بيتحسبوا تلقائياً من تاريخ التعيين. اللي يتدفع سجّله حركة من زر «حركة».</p>
   <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ</button>
   <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
@@ -1892,8 +1913,9 @@ function saveEos(ev,id){
   const rec={name:(f.name||old?.name||'').trim(),civilId:f.civilId.trim(),hireDate:f.hireDate,stopDate:f.stopDate||'',
     endType:f.stopDate?f.endType:'estimate',salary:f.salary!=null?+f.salary||0:(old?.salary||0),
     leaveTakenDays:old?.leaveTakenDays||0,leaveRemainingDays:old?.leaveRemainingDays||0};
-  if(id){Object.assign(d.records.find(x=>x.id===id),rec);eosSel=id}
-  else{rec.id=Math.max(0,...d.records.map(x=>x.id))+1;d.records.push(rec);eosSel=rec.id}
+  const cfVals={};for(const fld of custFields('eos')){const v=f['cf_'+fld.id];cfVals[fld.id]=fld.type==='number'?(parseFloat(v)||0):String(v||'').trim()}
+  if(id){const ex=d.records.find(x=>x.id===id);Object.assign(ex,rec);ex.custom={...(ex.custom||{}),...cfVals};eosSel=id}
+  else{rec.id=Math.max(0,...d.records.map(x=>x.id))+1;rec.custom=cfVals;d.records.push(rec);eosSel=rec.id}
   $('#dlg').close();save();pgEos();
 }
 function delEos(id){
@@ -1931,6 +1953,189 @@ function delEosMove(id){
   const d=eosData();d.movements=d.movements.filter(m=>m.id!==id);save();pgEos();
 }
 
+/* ---------- التخصيص والحسابات: كيرو يضيف ويعدّل ويشيل بنفسه ----------
+   ١) قواعد الحساب (نهاية الخدمة والإجازة ونسب الاستقالة والحدود
+      وخصم الغياب): تتعدل في مسودة، و«معاينة الأثر» توري الفرق على
+      البيانات الحالية قبل أي تطبيق، والتطبيق ما بيتمش غير بعد معاينة
+      نفس الأرقام، واللي قبل آخر تطبيق محفوظ للاسترجاع.
+   ٢) خانات إضافية: إضافة/تعديل/حذف (إخفاء قابل للاسترجاع، القيم
+      ما تتمسحش) في الموظفين أو الرواتب الشهرية أو نهاية الخدمة،
+      والرقمية الشهرية ممكن تتزود أو تتخصم من «إجمالي ما له».
+   ٣) خانات الرواتب الشهرية الأصلية: إظهار/إخفاء وتغيير الاسم. */
+let custDraft=null, custPreviewKey='', custPreviewHtml='';
+const RULE_FIELDS=[
+ ['eosDailyDivisor','أجر اليوم في نهاية الخدمة = الراتب ÷','الافتراضي 26'],
+ ['eosFirstYears','أول كام سنة بسعر مختلف','الافتراضي 5 سنين'],
+ ['eosFirstDays','أيام مكافأة عن كل سنة من أول سنين','الافتراضي 15 يوم'],
+ ['eosAfterDays','أيام مكافأة عن كل سنة بعدها','الافتراضي 26 يوم (شهر)'],
+ ['eosCapMonths','الحد الأقصى للمكافأة: أجر كام شهر','الافتراضي 18 شهر (سنة ونصف)'],
+ ['leaveDaysPerYear','أيام الإجازة عن كل سنة خدمة','الافتراضي 30 يوم'],
+ ['eosSalaryRound','تقريب راتب نهاية الخدمة لأقرب','الافتراضي 10، وصفر يعني من غير تقريب'],
+ ['absenceDivisor','خصم يوم الغياب = الراتب ÷','الافتراضي 30'],
+];
+const RESIGN_FIELDS=[
+ ['resignT1','استقالة أقل من كام سنة'],['resignR0','نسبتها ٪'],
+ ['resignT2','ثم أقل من كام سنة'],['resignR1','نسبتها ٪'],
+ ['resignT3','ثم أقل من كام سنة'],['resignR2','نسبتها ٪'],
+ ['resignR3','نسبة اللي فوق كده ٪'],
+];
+const PLACE_LABELS={employee:'صفحة الموظفين',monthly:'الرواتب الشهرية',eos:'نهاية الخدمة والإجازات'};
+function custDraftInit(){if(!custDraft)custDraft={...getRules(state)};return custDraft}
+function custSetRule(k,v){custDraftInit()[k]=parseFloat(v);custPreviewKey='';custPreviewHtml='';
+  const b=$('#custApplyBtn');if(b)b.disabled=true;const pv=$('#custPreview');if(pv)pv.innerHTML='<p class="warn">الأرقام اتغيرت، دوس «معاينة الأثر» الأول قبل التطبيق.</p>'}
+function custTotalsFor(st){
+  const d=st.endOfService||{records:[],movements:[]};const R=getRules(st);
+  const eos=d.records.map(r=>({name:r.name,c:computeEosRecord(r,d.movements,{rules:R})}));
+  const rows=computeAll(st)[curMonth]||{};
+  const pay=Object.values(rows).filter(r=>!r.traveling);
+  const sum=(list,k)=>list.reduce((a,x)=>a+(x[k]||0),0);
+  return {eos,
+    eosTotal:eos.reduce((a,x)=>a+x.c.totalEntitlements,0),
+    eosRemaining:eos.reduce((a,x)=>a+x.c.remainingTotal,0),
+    payDue:sum(pay,'totalDue'),payCash:sum(pay,'cash'),payAbsence:sum(pay,'absenceDed')};
+}
+function custPreview(){
+  const draft=sanitizeRules(custDraftInit());
+  const clone=JSON.parse(JSON.stringify(state));
+  clone.custom=clone.custom||{};clone.custom.rules=draft;
+  normalizeState(clone);
+  const before=custTotalsFor(state),after=custTotalsFor(clone);
+  const diffs=[];
+  after.eos.forEach((x,i)=>{const b=before.eos[i];if(b&&Math.abs(x.c.remainingTotal-b.c.remainingTotal)>0.005)
+    diffs.push({name:x.name,from:b.c.remainingTotal,to:x.c.remainingTotal})});
+  const line=(label,a,b)=>`<tr><td class="name">${label}</td><td>${fmt(a)}</td><td>${fmt(b)}</td><td class="${Math.abs(b-a)>0.005?(b>a?'neg':'green'):''}"><b>${b-a>0?'+':''}${fmt(b-a)}</b></td></tr>`;
+  custPreviewHtml=`<div class="ok"><b>معاينة الأثر على بياناتك الحالية — لسه ما اتطبقش حاجة:</b></div>
+  <div class="tblwrap" style="min-height:0;max-height:none"><table>
+  <thead><tr><th>البند</th><th>دلوقتي</th><th>بعد التطبيق</th><th>الفرق</th></tr></thead><tbody>
+  ${line('إجمالي مستحقات نهاية الخدمة والإجازات (كل الموظفين)',before.eosTotal,after.eosTotal)}
+  ${line('باقي مستحقات نهاية الخدمة والإجازات (كل الموظفين)',before.eosRemaining,after.eosRemaining)}
+  ${line('إجمالي ما له — رواتب '+curMonthObj().label,before.payDue,after.payDue)}
+  ${line('باقي ما له — رواتب '+curMonthObj().label,before.payCash,after.payCash)}
+  ${line('خصم الغياب — رواتب '+curMonthObj().label,before.payAbsence,after.payAbsence)}
+  </tbody></table></div>
+  <p style="line-height:1.9">${diffs.length?`هيتأثر <b>${diffs.length}</b> موظف في باقي مستحقاته${diffs.length<=12?': '+diffs.map(d=>`${esc(d.name)} من ${fmt(d.from)} إلى ${fmt(d.to)}`).join('، '):'، وأكبرهم: '+diffs.slice().sort((a,b)=>Math.abs(b.to-b.from)-Math.abs(a.to-a.from)).slice(0,8).map(d=>`${esc(d.name)} من ${fmt(d.from)} إلى ${fmt(d.to)}`).join('، ')}`:'مفيش موظف هيتأثر بالأرقام دي.'}</p>`;
+  custPreviewKey=JSON.stringify(draft);
+  const pv=$('#custPreview');if(pv)pv.innerHTML=custPreviewHtml;
+  const b=$('#custApplyBtn');if(b)b.disabled=false;
+}
+function custApply(){
+  const draft=sanitizeRules(custDraftInit());
+  if(custPreviewKey!==JSON.stringify(draft)){toast('عاين الأثر الأول قبل التطبيق');return}
+  if(!confirm('تطبيق قواعد الحساب الجديدة على كل البيانات؟ اللي قبلها هيتحفظ وتقدر ترجعه من نفس الصفحة.'))return;
+  cust().prevRules=getRules(state);
+  cust().rules=draft;
+  normalizeState(state);
+  custDraft={...draft};custPreviewKey='';custPreviewHtml='';
+  save();toast('اتطبقت قواعد الحساب الجديدة ✓');pgCustomize();
+}
+function custRestorePrev(){
+  const prev=cust().prevRules;if(!prev)return;
+  if(!confirm('رجوع لقواعد الحساب اللي قبل آخر تطبيق؟'))return;
+  cust().prevRules=getRules(state);cust().rules=sanitizeRules(prev);
+  normalizeState(state);custDraft={...cust().rules};custPreviewKey='';custPreviewHtml='';
+  save();toast('رجعت قواعد الحساب اللي قبلها ✓');pgCustomize();
+}
+function custResetDefaults(){
+  custDraft={...DEFAULT_RULES};custPreviewKey='';custPreviewHtml='';
+  pgCustomize();toast('المسودة رجعت لافتراضي قانون العمل — عاين الأثر وبعدين طبّق');
+}
+function custFieldForm(id){
+  const f=id?cust().fields.find(x=>x.id===id):null;
+  const dlg=$('#dlg');dlg.style.width='';
+  dlg.innerHTML=`<h2>${f?'✏️ تعديل خانة':'➕ خانة جديدة'}</h2>
+  <form class="grid" method="dialog" onsubmit="custSaveField(event,'${id||''}')">
+  <label>اسم الخانة<input name="label" required maxlength="60" value="${esc(f?.label||'')}" placeholder="مثلاً: بدل انتقال"></label>
+  <label>تظهر فين<select name="place" ${f?'disabled':''}>
+    ${Object.entries(PLACE_LABELS).map(([k,l])=>`<option value="${k}" ${f&&f.place===k?'selected':''}>${l}</option>`).join('')}</select></label>
+  <label>نوعها<select name="type">
+    <option value="number" ${f&&f.type==='number'?'selected':''}>رقم / مبلغ</option>
+    <option value="text" ${f&&f.type==='text'?'selected':''}>كلام</option></select></label>
+  <label>تأثيرها في الحساب (للرقمية في الرواتب الشهرية بس)<select name="effect">
+    <option value="none" ${f&&f.effect==='none'?'selected':''}>من غير تأثير — للعرض بس</option>
+    <option value="add" ${f&&f.effect==='add'?'selected':''}>تتزود على «إجمالي ما له»</option>
+    <option value="subtract" ${f&&f.effect==='subtract'?'selected':''}>تتخصم من «إجمالي ما له»</option></select></label>
+  <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ الخانة</button>
+  <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>
+  <p style="line-height:1.9">مثال: خانة «بدل انتقال» رقم في الرواتب الشهرية وتتزود على إجمالي ما له، هتظهر عمود في جدول الرواتب تكتب فيه مبلغ كل موظف كل شهر.</p>`;
+  dlg.showModal();
+}
+function custSaveField(ev,id){
+  ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  const label=String(d.label||'').trim();if(!label)return;
+  if(cust().fields.some(f=>!f.deleted&&f.id!==id&&f.label===label&&(f.place===(d.place||cust().fields.find(x=>x.id===id)?.place)))){
+    alert('في خانة بنفس الاسم في نفس المكان، غيّر الاسم عشان ما تتلخبطش');return}
+  if(id){const f=cust().fields.find(x=>x.id===id);Object.assign(f,{label,type:d.type,effect:d.type==='number'?d.effect:'none'});}
+  else cust().fields.push({id:'f'+Date.now().toString(36),label,place:d.place,type:d.type,
+    effect:d.place==='monthly'&&d.type==='number'?d.effect:'none',hidden:false,deleted:false});
+  $('#dlg').close();save();toast('اتحفظت الخانة ✓');pgCustomize();
+}
+function custToggleField(id,prop){
+  const f=cust().fields.find(x=>x.id===id);if(!f)return;
+  if(prop==='deleted'&&!f.deleted&&!confirm(`حذف خانة «${f.label}»؟ هتختفي من الجداول، وقيمها هتفضل محفوظة وتقدر ترجعها من هنا في أي وقت.`))return;
+  f[prop]=!f[prop];save();pgCustomize();
+}
+function custColToggle(k,show){
+  const h=new Set(cust().hiddenCols||[]);
+  if(show)h.delete(k);else h.add(k);
+  cust().hiddenCols=[...h];save();
+}
+function custColLabel(k,v){
+  v=String(v||'').trim();
+  if(v)cust().colLabels[k]=v;else delete cust().colLabels[k];
+  save();toast('اتحفظ اسم الخانة ✓');
+}
+function pgCustomize(){
+  normalizeState(state);
+  const draft=custDraftInit();
+  const fields=cust().fields;
+  const ruleInput=([k,l,hint])=>`<label>${l}<input type="number" step="any" min="0" inputmode="decimal" value="${draft[k]}" onchange="custSetRule('${k}',this.value)"><span style="color:#5a7268;font-size:12.5px">${hint}</span></label>`;
+  $('#main').innerHTML=`
+  <div class="panel"><h2>🛠️ التخصيص والحسابات</h2>
+  <p style="margin:0;line-height:1.9">من هنا تضيف وتعدّل وتشيل بنفسك من غير مصمم: قواعد الحساب، وخانات إضافية، وخانات الرواتب الشهرية. قواعد الحساب ما بتتطبقش غير بعد ما تعاين أثرها على بياناتك، واللي قبل آخر تطبيق محفوظ للرجوع.</p></div>
+
+  <div class="panel"><h2>🧮 قواعد الحساب — نهاية الخدمة والإجازة والاستقالة</h2>
+  <form class="grid" onsubmit="event.preventDefault()">${RULE_FIELDS.map(ruleInput).join('')}</form>
+  <h3 style="margin:16px 0 8px">نسب الاستقالة من عقد غير محدد المدة</h3>
+  <form class="grid" onsubmit="event.preventDefault()">${RESIGN_FIELDS.map(([k,l])=>ruleInput([k,l,'الافتراضي قانون العمل الكويتي'])).join('')}</form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+    <button class="act" type="button" onclick="custPreview()">👁 معاينة الأثر قبل التطبيق</button>
+    <button class="act" type="button" id="custApplyBtn" ${custPreviewKey?'':'disabled'} onclick="custApply()">✅ تطبيق القواعد الجديدة</button>
+    <button class="ghost" type="button" onclick="custDraft=null;custPreviewKey='';custPreviewHtml='';pgCustomize()">إلغاء التعديل</button>
+    <button class="ghost" type="button" onclick="custResetDefaults()">رجوع لافتراضي قانون العمل</button>
+    ${cust().prevRules?'<button class="ghost" type="button" onclick="custRestorePrev()">↩ استرجاع اللي قبل آخر تطبيق</button>':''}
+  </div>
+  <div id="custPreview" style="margin-top:14px">${custPreviewHtml||'<p class="warn">عدّل الأرقام اللي عايزها وبعدين دوس «معاينة الأثر» عشان تشوف الفرق على بياناتك قبل ما تطبق.</p>'}</div></div>
+
+  <div class="panel"><h2>➕ خانات إضافية من عندك</h2>
+  <div class="toolbar"><button class="act" onclick="custFieldForm()">➕ خانة جديدة</button></div>
+  ${fields.length?`<div class="tblwrap" style="min-height:0;max-height:none"><table>
+    <thead><tr><th>اسم الخانة</th><th>تظهر فين</th><th>نوعها</th><th>تأثيرها</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+    <tbody>${fields.map(f=>`<tr${f.deleted?' style="opacity:.55"':''}>
+      <td class="name">${esc(f.label)}</td><td>${PLACE_LABELS[f.place]}</td>
+      <td>${f.type==='number'?'رقم / مبلغ':'كلام'}</td>
+      <td>${f.place==='monthly'&&f.type==='number'?(f.effect==='add'?'تتزود على إجمالي ما له':f.effect==='subtract'?'تتخصم من إجمالي ما له':'عرض بس'):'عرض بس'}</td>
+      <td>${f.deleted?'محذوفة':f.hidden?'مخفية':'ظاهرة'}</td>
+      <td class="actcell" style="white-space:nowrap">
+        ${f.deleted?`<button class="ghost" onclick="custToggleField('${f.id}','deleted')">↩ استرجاع</button>`
+        :`<button class="ghost" onclick="custFieldForm('${f.id}')">تعديل</button>
+          <button class="ghost" onclick="custToggleField('${f.id}','hidden')">${f.hidden?'إظهار':'إخفاء'}</button>
+          <button class="danger" onclick="custToggleField('${f.id}','deleted')">حذف</button>`}
+      </td></tr>`).join('')}</tbody></table></div>`
+  :'<p style="line-height:1.9">لسه مفيش خانات إضافية. دوس «خانة جديدة» وضيف اللي ناقصك، زي «بدل انتقال» في الرواتب الشهرية أو «رقم الإقامة» في الموظفين.</p>'}
+  </div>
+
+  <div class="panel"><h2>📋 خانات الرواتب الشهرية الأصلية — إظهار وإخفاء وتسمية</h2>
+  <p style="line-height:1.9;margin-top:0">شيل علامة أي خانة تخفيها من جدول الرواتب الشهرية وكشف الحساب، وغيّر اسمها من الخانة اللي جنبها. الحساب نفسه ما بيتأثرش، والطباعة ثابتة زي ما هي.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 18px">
+  ${COLS.map(([k,l])=>`<div style="display:flex;gap:8px;align-items:center">
+    <label style="display:flex;gap:6px;align-items:center;flex:0 0 auto;cursor:pointer">
+      <input type="checkbox" style="width:20px;height:20px" ${!(cust().hiddenCols||[]).includes(k)?'checked':''} onchange="custColToggle('${k}',this.checked)"> ${l}</label>
+    <input placeholder="اسم جديد (اختياري)" value="${esc((cust().colLabels||{})[k]||'')}" onchange="custColLabel('${k}',this.value)" style="flex:1;min-width:0">
+  </div>`).join('')}
+  </div></div>`;
+}
+
+
 function pgSettings(){
   const s=settings(),color=s.color||'#0b6b4f';
   $('#main').innerHTML=`<div class="panel" style="max-width:640px"><h2>⚙️ الإعدادات</h2>
@@ -1950,7 +2155,7 @@ function pgSettings(){
     <label style="display:flex;align-items:center;gap:6px">لون مخصص <input type="color" value="${esc(color)}" onchange="setSetting('color',this.value)" style="width:52px;height:42px;padding:2px;cursor:pointer"></label>
   </div>
   <p style="color:#5a7268">الإعدادات بتتحفظ على الجهاز وتفضل ثابتة.</p>
-  <button class="ghost" onclick="resetSettings()">رجوع للافتراضي</button>
+  <button class="ghost" onclick="resetSettings()">رجوع للافتراضي</button> <button class="act" onclick="go('customize')">🛠️ التخصيص والحسابات — إضافة وتعديل وحذف خانات وقواعد</button>
   ${PAYROLL_CFG.mode==='demo'?'':`<hr style="border:none;border-top:1px solid var(--line);margin:20px 0">
   <h3 style="margin:0 0 10px">🗄️ حجم قاعدة البيانات وعدّاد العمليات</h3>
   <div id="dbStatsBox">بيقيس…</div>
