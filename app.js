@@ -719,7 +719,12 @@ function pgHome(){
 
 /* ---------- الموظفون ---------- */
 function empList(){const q=search.trim();return state.employees.filter(e=>(!q||e.name.includes(q)||(e.dept||'').includes(q)||(e.job||'').includes(q))&&(!deptFilter||(e.dept||'').trim()===deptFilter))}
-function empRows(){const cf=custFields('employee');return empList().map(e=>`<tr><td>${e.id}</td><td class="name" style="cursor:pointer" title="اضغط لعرض تعديلات الموظف" onclick="empHistory(${e.id})">${esc(e.name)}${e.lastMonth?`<div style="color:#c0392b;font-size:12.5px;font-weight:700">آخر شهر داوم فيه: ${makeMonth(e.lastMonth).label}</div>`:''}</td><td>${esc(e.dept)}</td><td>${esc(e.job)}</td><td>${esc(e.type)}</td><td>${fmt(e.salary)}</td><td>${fmt(e.rate1)}</td><td>${fmt(e.rate2)}</td><td>${fmt(e.bank)}</td><td class="${payCellClass('insurance',e.insurance)}">${fmt(e.insurance)}</td>${cf.map(f=>`<td>${custValCell((e.custom||{})[f.id],f.type)}</td>`).join('')}
+function empRows(){const cf=custFields('employee');const cols=visibleScopeCols('employees',EMP_COLS);
+  const cell=(e,k)=>k==='id'?`<td>${e.id}</td>`
+    :k==='name'?`<td class="name" style="cursor:pointer" title="اضغط لعرض تعديلات الموظف" onclick="empHistory(${e.id})">${esc(e.name)}${e.lastMonth?`<div style="color:#c0392b;font-size:12.5px;font-weight:700">آخر شهر داوم فيه: ${makeMonth(e.lastMonth).label}</div>`:''}</td>`
+    :['dept','job','type'].includes(k)?`<td>${esc(e[k])}</td>`
+    :`<td class="${payCellClass(k,e[k])}">${fmt(e[k])}</td>`;
+  return empList().map(e=>`<tr>${cols.map(([k])=>cell(e,k)).join('')}${cf.map(f=>`<td>${custValCell(empCustomVal(e,f),f.type)}</td>`).join('')}
   <td style="white-space:nowrap"><button class="ghost" onclick="empForm(${e.id})">تعديل</button> <button class="danger" onclick="delEmp(${e.id})">${e.lastMonth?'تعديل آخر شهر':'حذف'}</button></td></tr>`).join('')}
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updateEmpRows(){const b=$('#empRows');if(b)b.innerHTML=empRows();const c=$('#empCount');if(c)c.textContent=empList().length+' موظف'}
@@ -729,7 +734,7 @@ function pgEmployees(){
   <div class="toolbar"><input type="search" placeholder="ابحث بالاسم أو القسم أو الوظيفة…" value="${esc(search)}" oninput="search=this.value;updateEmpRows()">
   <select onchange="deptFilter=this.value;updateEmpRows()"><option value="">كل الأقسام</option>${depts.map(d=>`<option ${deptFilter===d?'selected':''}>${esc(d)}</option>`).join('')}</select>
   <button class="act" onclick="empForm()">➕ موظف جديد</button><button class="ghost" onclick="document.querySelector('#empImportFile').click()">📥 استيراد إكسيل</button><input id="empImportFile" type="file" accept=".xlsx,.csv" style="display:none" onchange="importEmployeesFile(this)"><span id="empCount">${empList().length} موظف</span></div>
-  <div class="tblwrap"><table><thead><tr><th>#</th><th>اسم الموظف</th><th>القسم</th><th>الوظيفة</th><th>نوع الأجر</th><th>الراتب الثابت</th><th>قطعة 1</th><th>قطعة 2</th><th>البنك</th><th>التأمين</th>${custFields('employee').map(f=>`<th>${esc(f.label)}</th>`).join('')}<th></th></tr></thead>
+  <div class="tblwrap"><table><thead><tr>${visibleScopeCols('employees',EMP_COLS).map(([k,l])=>`<th>${esc(scopeLabel('employees',k,l))}</th>`).join('')}${custFields('employee').map(f=>`<th>${esc(f.label)}</th>`).join('')}<th></th></tr></thead>
   <tbody id="empRows">${empRows()}</tbody></table></div>`;
 }
 /* ---------- استيراد بيانات الموظفين من شيت إكسيل ----------
@@ -868,7 +873,7 @@ function empForm(id){
   dlg.innerHTML=`<h2>${id?'تعديل موظف':'موظف جديد'}</h2><form class="grid" method="dialog" onsubmit="saveEmp(event,${id||0})">
   ${[['name','اسم الموظف','text'],['dept','القسم','text'],['job','الوظيفة','text'],['type','نوع الأجر (ثابت / قطعة / ثابت + عموله)','text'],['salary','الراتب الثابت','number'],['rate1','قطعة 1','number'],['rate2','قطعة 2','number'],['bank','البنك','number'],['insurance','التأمين','number']]
     .map(([k,l,t])=>`<label>${l}<input name="${k}" type="${t}" step="any" ${t==='number'?'min="0" inputmode="decimal"':''} ${k==='dept'?'list="deptList"':k==='job'?'list="jobList"':k==='type'?'list="typeList"':''} value="${esc(e[k])}" ${k==='name'?'required':''} ${id&&['salary','rate1','rate2','bank','insurance'].includes(k)?'disabled':''}></label>`).join('')}
-  ${custFields('employee').map(f=>`<label>${esc(f.label)}<input name="cf_${f.id}" type="${f.type==='number'?'number':'text'}" step="any" value="${esc((e.custom||{})[f.id]??'')}"></label>`).join('')}
+  ${custFields('employee').filter(f=>f.type!=='formula').map(f=>`<label>${esc(f.label)}<input name="cf_${f.id}" type="${f.type==='number'?'number':'text'}" step="any" value="${esc((e.custom||{})[f.id]??'')}"></label>`).join('')}
   <datalist id="deptList">${[...new Set(state.employees.map(x=>(x.dept||'').trim()).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
   <datalist id="jobList">${[...new Set(state.employees.map(x=>(x.job||'').trim()).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
   <datalist id="typeList"><option value="ثابت"><option value="قطعه"><option value="ثابت + عموله"></datalist>
@@ -1026,16 +1031,21 @@ function moveList(){
     &&(!q||(state.employees.find(e=>e.id===m.empId)?.name||'').includes(q)||m.type.includes(q)||String(m.note||'').includes(q)||String(m.date).includes(q)))
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)));}
 function moveRowsHtml(){
-  return moveList().map(m=>`<tr><td>${esc(m.date)}</td><td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td><td>${esc(m.type)}</td><td>${fmt(m.amount)}</td><td data-notranslate>${esc(m.note)}</td>
+  const cols=visibleScopeCols('movements',MOVE_COLS);
+  const cell=m=>({date:`<td>${esc(m.date)}</td>`,
+    emp:`<td class="name">${esc(state.employees.find(e=>e.id===m.empId)?.name||'')}</td>`,
+    type:`<td>${esc(m.type)}</td>`,amount:`<td>${fmt(m.amount)}</td>`,
+    note:`<td data-notranslate>${esc(m.note)}</td>`});
+  return moveList().map(m=>`<tr>${cols.map(([k])=>cell(m)[k]).join('')}
   <td class="actcell" style="white-space:nowrap"><button class="ghost" onclick="moveForm(${m.id})">تعديل</button> <button class="danger" onclick="delMove(${m.id})">حذف</button></td></tr>`).join('')
-  ||'<tr><td colspan="6">لا توجد حركات في البحث أو الفلتر الحالي</td></tr>';}
+  ||`<tr><td colspan="${cols.length+1}">لا توجد حركات في البحث أو الفلتر الحالي</td></tr>`;}
 function updateMoveRows(){const b=$('#moveRows');if(b)b.innerHTML=moveRowsHtml();const c=$('#moveCount');if(c)c.textContent=moveList().length+' حركة'}
 function pgMovements(){
   $('#main').innerHTML=`
   <div class="toolbar"><button class="act" onclick="moveForm()">➕ حركة جديدة</button>
   <input type="search" placeholder="ابحث بالاسم أو الحركة أو البيان…" value="${esc(search)}" oninput="search=this.value;updateMoveRows()">
   <span id="moveCount">${moveList().length} حركة</span>${clearAllBtn('movements')}</div>
-  <div class="tblwrap"><table><thead><tr>${fbtn('movements','date','التاريخ')}${fbtn('movements','emp','اسم الموظف')}${fbtn('movements','type','الحركة')}${fbtn('movements','amount','المبلغ / الأيام')}${fbtn('movements','note','بيان')}<th></th></tr></thead>
+  <div class="tblwrap"><table><thead><tr>${visibleScopeCols('movements',MOVE_COLS).map(([k,l])=>fbtn('movements',k,scopeLabel('movements',k,l))).join('')}<th></th></tr></thead>
   <tbody id="moveRows">${moveRowsHtml()}</tbody></table></div>`;
 }
 function moveForm(id){
@@ -1044,7 +1054,7 @@ function moveForm(id){
   dlg.innerHTML=`<h2>${mv?'تعديل حركة يومية':'حركة يومية جديدة'}</h2><form class="grid" method="dialog" onsubmit="saveMove(event,${mv?mv.id:0})">
   <label>التاريخ<input name="date" type="date" value="${mv?esc(mv.date):today}" required></label>
   <label>اسم الموظف<input name="empName" list="empListMove" placeholder="ابحث بالاسم…" autocomplete="off" required value="${mv?esc(state.employees.find(e=>e.id===mv.empId)?.name||''):''}">${empDatalist('empListMove')}</label>
-  <label>الحركة<select name="type">${MOVE_TYPES.map(t=>`<option ${mv&&mv.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
+  <label>الحركة<select name="type">${allMoveTypes().map(t=>`<option ${mv&&mv.type===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
   <label>المبلغ (أو أيام الغياب)<input name="amount" type="number" step="any" min="0" inputmode="decimal" value="${mv?esc(mv.amount):''}" required></label>
   <label>بيان<input name="note" value="${mv?esc(mv.note):''}"></label>
   <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ</button><button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
@@ -1089,7 +1099,9 @@ function payRows(rows){const mf=custFields('monthly');return visiblePayEmps(rows
         :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`)
     :EDITABLE[k]
     ?`<td><input type="number" step="${k==='pieces'||k==='model'?'1':'any'}" min="0" inputmode="${k==='pieces'||k==='model'?'numeric':'decimal'}" data-pay-input="${e.id}:${k}" value="${r[k]||''}" onchange="setMonthly(${e.id},'${k}',this.value)"></td>`
-    :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}${mf.map(f=>f.type==='number'
+    :`<td data-pay-cell="${e.id}:${k}" class="${payCellClass(k,r[k])}">${fmt(r[k])}</td>`).join('')}${mf.map(f=>f.type==='formula'
+      ?`<td title="${esc((r.custom||{})[f.id+'_err']||('معادلة: '+f.formula))}">${fmt((r.custom||{})[f.id]||0)}${(r.custom||{})[f.id+'_err']?' ⚠️':''}</td>`
+      :f.type==='number'
       ?`<td><input type="number" step="any" inputmode="decimal" value="${(r.custom||{})[f.id]||''}" onchange="setMonthlyCustom(${e.id},'${f.id}',this.value)"></td>`
       :`<td><input class="wide" value="${esc((r.custom||{})[f.id]||'')}" onchange="setMonthlyCustom(${e.id},'${f.id}',this.value)"></td>`).join('')}
     <td><input placeholder="رقم الكشف" data-pay-input="${e.id}:kashf" value="${esc(r.kashf)}" onchange="setMonthly(${e.id},'kashf',this.value)"></td><td><input class="wide" data-pay-input="${e.id}:notes" value="${esc(r.notes)}" onchange="setMonthly(${e.id},'notes',this.value)"></td><td class="actcell" style="white-space:nowrap"><label style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap;margin-inline-end:6px"><input type="checkbox" style="width:20px;height:20px" ${r.traveling?'':'checked'} ${ed?`data-pay-present="${e.id}"`:`onchange="setTraveling(${e.id},!this.checked)"`}> ${r.traveling?'✈️ مسافر':'مداوم'}</label>${r.traveling?`<button class="ghost" style="padding:4px 8px;margin-inline-end:6px" title="تعديل شهر بداية حساب مديونية السفر" onclick="editTravelDebtFrom(${e.id})">${r.travelDebtFrom?'مديونية من '+makeMonth(r.travelDebtFrom).label:'حدد شهر المديونية'}</button>`:''}${ed
@@ -1144,7 +1156,7 @@ function payTotalsRow(rows){
   const t=monthTotals(subset);
   const travelers=visiblePayEmps(rows).filter(e=>rows[e.id].traveling).length;
   const mf=custFields('monthly');
-  return `<tr><td class="name">الإجمالي</td>${visibleCols().map(([k])=>`<td class="${payCellClass(k,t[k]||0)}">${fmt(t[k]||0)}</td>`).join('')}${mf.map(f=>`<td>${f.type==='number'?fmt(visiblePayEmps(rows).reduce((a,e)=>a+(((rows[e.id].custom||{})[f.id])||0),0)):''}</td>`).join('')}<td></td><td></td><td>✈️ ${travelers} مسافر</td></tr>`;
+  return `<tr><td class="name">الإجمالي</td>${visibleCols().map(([k])=>`<td class="${payCellClass(k,t[k]||0)}">${fmt(t[k]||0)}</td>`).join('')}${mf.map(f=>`<td>${f.type!=='text'?fmt(visiblePayEmps(rows).reduce((a,e)=>a+(((rows[e.id].custom||{})[f.id])||0),0)):''}</td>`).join('')}<td></td><td></td><td>✈️ ${travelers} مسافر</td></tr>`;
 }
 /* تحديث النتائج فقط من غير إعادة رسم خانة البحث، عشان الكتابة ما تفقدش التركيز ولا تقفل لوحة المفاتيح */
 function updatePayRows(){const rows=computeAll(state)[curMonth];const b=$('#payRows');if(b)b.innerHTML=payRows(rows);
@@ -1557,7 +1569,18 @@ function cust(){sanitizeCustom(state);return state.custom}
 function custFields(place){return customFieldsOf(state,place)}
 function colLabel(k,def){return (cust().colLabels||{})[k]||def}
 function visibleCols(){const h=new Set(cust().hiddenCols||[]);return COLS.filter(([k])=>!h.has(k))}
-function custValCell(v,type){return type==='number'?fmt(v||0):esc(v||'—')}
+function custValCell(v,type){return type==='number'||type==='formula'?fmt(v||0):esc(v||'—')}
+function scopeLabel(scope,k,def){const m=cust().colLabels||{};return m[scope+':'+k]||(scope==='payroll'?m[k]:'')||def}
+function scopeHidden(scope,k){const h=cust().hiddenCols||[];return h.includes(scope+':'+k)||(scope==='payroll'&&h.includes(k))}
+function visibleScopeCols(scope,cols){return cols.filter(([k])=>!scopeHidden(scope,k))}
+const EMP_COLS=[['id','#'],['name','اسم الموظف'],['dept','القسم'],['job','الوظيفة'],['type','نوع الأجر'],['salary','الراتب الثابت'],['rate1','قطعة 1'],['rate2','قطعة 2'],['bank','البنك'],['insurance','التأمين']];
+const MOVE_COLS=[['date','التاريخ'],['emp','اسم الموظف'],['type','الحركة'],['amount','المبلغ / الأيام'],['note','بيان']];
+const EOS_COLS=[['name','اسم الموظف'],['civilId','رقم مدني'],['hireDate','تاريخ التعيين'],['stopDate','تاريخ التوقف'],['endType','نوع الانتهاء'],['salary','آخر راتب شامل'],['eosTotal','إجمالي نهاية الخدمة'],['eosPaid','رصيد مدفوع'],['eosDue','نهاية خدمة مستحق'],['leaveTotal','إجمالي رصيد إجازات'],['leavePaid','إجازات مدفوعة'],['leaveDue','رصيد إجازات مستحق'],['totalEntitlements','إجمالي مستحقاته'],['paidTotal','المدفوع من مستحقاته'],['remainingTotal','باقي مستحقاته']];
+function empCustomVal(e,f){
+  if(f.type!=='formula')return (e.custom||{})[f.id];
+  return evalFormula(f.formula,{salary:e.salary,rate1:e.rate1,rate2:e.rate2,bank:e.bank,insurance:e.insurance}).value;
+}
+function allMoveTypes(){return [...MOVE_TYPES,...(cust().moveTypes||[]).filter(m=>!m.deleted).map(m=>m.name)]}
 const I18N={
 'برنامج الرواتب — تجريبي':'Payroll Program — Demo','برنامج الرواتب':'Payroll Program',
 'نسخة تجريبية ببيانات وهمية للتجربة فقط — البرنامج الأصلي على الويندوز ببياناتك الحقيقية':'Demo with fake data for trying only — the real program on Windows has your real data',
@@ -1684,7 +1707,7 @@ function resetSettings(){state.settings={};save();applySettings();renderNav();re
 let eosSel=null, eosSearch='', eosSort='name', eosSortDir=1;
 let eosMoveSearch='', eosMoveSort='date', eosMoveSortDir=-1;
 function eosData(){ if(!state.endOfService)state.endOfService={records:[],movements:[]}; return state.endOfService; }
-function eosAllRows(){const d=eosData();const R=getRules(state);return d.records.map(r=>({r,c:computeEosRecord(r,d.movements,{rules:R})}));}
+function eosAllRows(){const d=eosData();const R=getRules(state);return d.records.map(r=>({r,c:computeEosRecord(r,d.movements,{rules:R,fields:custFields('eos')})}));}
 function eosAllMoves(){const d=eosData();return d.movements.map(m=>({...m,name:d.records.find(x=>x.id===m.recordId)?.name||'—'}));}
 const EOS_SORTS=[['name','الاسم'],['totalEntitlements','إجمالي مستحقاته'],['remainingTotal','باقي مستحقاته'],['eosDue','نهاية خدمة مستحق'],['eosTotal','إجمالي نهاية الخدمة'],['leaveDue','رصيد إجازات مستحق'],['salary','آخر راتب شامل'],['hireDate','تاريخ التعيين']];
 function eosVisibleRows(){
@@ -1712,24 +1735,28 @@ function eosCardsHtml(rows){
     <div class="card"><div class="t">باقي مستحقاته</div><div class="v green">${fmt(tot('remainingTotal'))} د.ك</div></div>`;}
 function eosRowsHtml(rows){
   const typeLabel=t=>t==='resignation'?'استقالة (عقد غير محدد)':t==='estimate'?'لسه شغال — تقدير':'انتهاء/إنهاء';
+  const cols=visibleScopeCols('eos',EOS_COLS);
+  const cell=(r,c,k)=>k==='name'?`<td class="name" style="cursor:pointer;text-decoration:underline" title="اضغط لعرض بيان الموظف بالتفصيل" onclick="eosStatementPopup(${r.id})">${esc(r.name)}</td>`
+    :k==='civilId'?`<td>${esc(r.civilId||'—')}</td>`
+    :k==='hireDate'?`<td>${esc(r.hireDate||'—')}</td>`
+    :k==='stopDate'?`<td>${esc(r.stopDate||'لسه شغال')}</td>`
+    :k==='endType'?`<td>${typeLabel(r.endType)}</td>`
+    :k==='remainingTotal'?`<td class="${c.overpaid>0?'neg':''}"><b>${fmt(c.remainingTotal)}</b>${c.overpaid>0?'<br>⚠️ مدفوع أكبر':''}</td>`
+    :['eosDue','leaveDue'].includes(k)?`<td><b>${fmt(c[k])}</b></td>`
+    :`<td>${fmt(c[k])}</td>`;
   return rows.map(({r,c})=>`<tr style="${r.id===eosSel?'outline:2px solid var(--brand)':''}">
-    <td class="name" style="cursor:pointer;text-decoration:underline" title="اضغط لعرض بيان الموظف بالتفصيل" onclick="eosStatementPopup(${r.id})">${esc(r.name)}</td>
-    <td>${esc(r.civilId||'—')}</td><td>${esc(r.hireDate||'—')}</td><td>${esc(r.stopDate||'لسه شغال')}</td><td>${typeLabel(r.endType)}</td>
-    <td>${fmt(c.salary)}</td><td>${fmt(c.eosTotal)}</td><td>${fmt(c.eosPaid)}</td><td><b>${fmt(c.eosDue)}</b></td>
-    <td>${fmt(c.leaveTotal)}</td><td>${fmt(c.leavePaid)}</td><td><b>${fmt(c.leaveDue)}</b></td>
-    <td>${fmt(c.totalEntitlements)}</td><td>${fmt(c.paidTotal)}</td>
-    <td class="${c.overpaid>0?'neg':''}"><b>${fmt(c.remainingTotal)}</b>${c.overpaid>0?'<br>⚠️ مدفوع أكبر':''}</td>${custFields('eos').map(f=>`<td>${custValCell((r.custom||{})[f.id],f.type)}</td>`).join('')}
+    ${cols.map(([k])=>cell(r,c,k)).join('')}${custFields('eos').map(f=>`<td>${custValCell(f.type==='formula'?(c.custom||{})[f.id]:(r.custom||{})[f.id],f.type)}</td>`).join('')}
     <td class="actcell"><button class="ghost" onclick="eosStatementPopup(${r.id})">🧾 بيان</button>
     <button class="ghost" onclick="eosForm(${r.id})">✏️ تعديل</button>
     <button class="ghost" onclick="eosMoveForm(${r.id})">➕ حركة</button>
     <button class="danger" onclick="delEos(${r.id})">حذف</button></td></tr>`).join('')
-    ||'<tr><td colspan="16">لا يوجد موظفون في البحث أو الفلتر الحالي — امسح البحث أو الفلاتر.</td></tr>';}
+    ||`<tr><td colspan="${cols.length+custFields('eos').length+1}">لا يوجد موظفون في البحث أو الفلتر الحالي — امسح البحث أو الفلاتر.</td></tr>`;}
 function eosFootHtml(rows){
   const tot=k=>rows.reduce((a,x)=>a+(x.c[k]||0),0);
-  return `<tr><td class="name">الإجمالي (${rows.length} موظف)</td><td colspan="5"></td>
-    <td>${fmt(tot('eosTotal'))}</td><td>${fmt(tot('eosPaid'))}</td><td>${fmt(tot('eosDue'))}</td>
-    <td>${fmt(tot('leaveTotal'))}</td><td>${fmt(tot('leavePaid'))}</td><td>${fmt(tot('leaveDue'))}</td>
-    <td>${fmt(tot('totalEntitlements'))}</td><td>${fmt(tot('paidTotal'))}</td><td>${fmt(tot('remainingTotal'))}</td>${custFields('eos').map(()=>'<td></td>').join('')}<td></td></tr>`;}
+  const cols=visibleScopeCols('eos',EOS_COLS);
+  return `<tr>${cols.map(([k],i)=>i===0?`<td class="name">الإجمالي (${rows.length} موظف)</td>`
+    :['civilId','hireDate','stopDate','endType'].includes(k)?'<td></td>'
+    :`<td>${fmt(tot(k))}</td>`).join('')}${custFields('eos').map(()=>'<td></td>').join('')}<td></td></tr>`;}
 function eosPrintHtml(rows){
   const tot=k=>rows.reduce((a,x)=>a+(x.c[k]||0),0);
   const sel=rows.find(x=>x.r.id===eosSel);
@@ -1778,10 +1805,7 @@ function pgEos(){
   </div>
   <div class="cards" id="eosCards">${eosCardsHtml(rows)}</div>
   <div class="tblwrap"><table><thead><tr>
-    ${fbtn('eos','name','اسم الموظف')}${fbtn('eos','civilId','رقم مدني')}${fbtn('eos','hireDate','تاريخ التعيين')}${fbtn('eos','stopDate','تاريخ التوقف')}${fbtn('eos','endType','نوع الانتهاء')}
-    ${fbtn('eos','salary','آخر راتب شامل')}${fbtn('eos','eosTotal','إجمالي نهاية الخدمة')}${fbtn('eos','eosPaid','رصيد مدفوع')}${fbtn('eos','eosDue','نهاية خدمة مستحق')}
-    ${fbtn('eos','leaveTotal','إجمالي رصيد إجازات')}${fbtn('eos','leavePaid','إجازات مدفوعة')}${fbtn('eos','leaveDue','رصيد إجازات مستحق')}
-    ${fbtn('eos','totalEntitlements','إجمالي مستحقاته')}${fbtn('eos','paidTotal','المدفوع من مستحقاته')}${fbtn('eos','remainingTotal','باقي مستحقاته')}${custFields('eos').map(f=>`<th>${esc(f.label)}</th>`).join('')}<th>إجراءات</th>
+    ${visibleScopeCols('eos',EOS_COLS).map(([k,l])=>fbtn('eos',k,scopeLabel('eos',k,l))).join('')}${custFields('eos').map(f=>`<th>${esc(f.label)}</th>`).join('')}<th>إجراءات</th>
   </tr></thead><tbody id="eosRows">${eosRowsHtml(rows)}
   </tbody><tfoot id="eosFoot">${eosFootHtml(rows)}</tfoot></table></div>
   <div class="panel"><h2>حركات المدفوع</h2>
@@ -1805,7 +1829,7 @@ function pgEos(){
 function eosStatementPopup(id){
   const d=eosData();const r=d.records.find(x=>x.id===id);if(!r)return;
   eosSel=id;
-  const c=computeEosRecord(r,d.movements,{rules:getRules(state)});
+  const c=computeEosRecord(r,d.movements,{rules:getRules(state),fields:custFields('eos')});
   const s=c.service;
   const typeLabel=r.endType==='resignation'?'استقالة من عقد غير محدد المدة':r.endType==='estimate'?'لسه شغال — تقدير حتى اليوم':'انتهاء عقد أو إنهاء من الشركة';
   const R=getRules(state);const ratioLabel=(Math.round(c.ratio*10000)/100)+'٪ حسب قواعد صفحة التخصيص';
@@ -1854,7 +1878,7 @@ function eosStatementPopup(id){
 function eosPrintEmployee(id){
   const d=eosData();const r=d.records.find(x=>x.id===id);if(!r)return;
   eosSel=id;
-  const c=computeEosRecord(r,d.movements,{rules:getRules(state)});
+  const c=computeEosRecord(r,d.movements,{rules:getRules(state),fields:custFields('eos')});
   const moves=d.movements.filter(m=>m.recordId===id).slice()
     .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
   const sum=t=>moves.filter(m=>m.type===t).reduce((a,m)=>a+(+m.amount||0),0);
@@ -1899,7 +1923,7 @@ function eosForm(id){
     <option value="resignation" ${r.endType==='resignation'?'selected':''}>استقالة من عقد غير محدد المدة</option>
     <option value="estimate" ${r.endType==='estimate'||!r.endType?'selected':''}>لسه شغال — تقدير</option></select></label>
   <label>آخر راتب شامل (د.ك)${r.empId?' — من البنك مقرباً لأقرب 10':''}<input name="salary" type="number" step="0.001" min="0" ${r.empId?'disabled':'required'} value="${r.salary??''}"></label>
-  ${custFields('eos').map(f=>`<label>${esc(f.label)}<input name="cf_${f.id}" type="${f.type==='number'?'number':'text'}" step="any" value="${esc((r.custom||{})[f.id]??'')}"></label>`).join('')}
+  ${custFields('eos').filter(f=>f.type!=='formula').map(f=>`<label>${esc(f.label)}<input name="cf_${f.id}" type="${f.type==='number'?'number':'text'}" step="any" value="${esc((r.custom||{})[f.id]??'')}"></label>`).join('')}
   <p style="line-height:1.9;margin:0">نهاية الخدمة والإجازة بيتحسبوا تلقائياً من تاريخ التعيين. اللي يتدفع سجّله حركة من زر «حركة».</p>
   <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ</button>
   <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>`;
@@ -2047,10 +2071,15 @@ function custFieldForm(id){
   <label>اسم الخانة<input name="label" required maxlength="60" value="${esc(f?.label||'')}" placeholder="مثلاً: بدل انتقال"></label>
   <label>تظهر فين<select name="place" ${f?'disabled':''}>
     ${Object.entries(PLACE_LABELS).map(([k,l])=>`<option value="${k}" ${f&&f.place===k?'selected':''}>${l}</option>`).join('')}</select></label>
-  <label>نوعها<select name="type">
+  <label>نوعها<select name="type" onchange="document.querySelector('#formulaBox').style.display=this.value==='formula'?'':'none'">
     <option value="number" ${f&&f.type==='number'?'selected':''}>رقم / مبلغ</option>
-    <option value="text" ${f&&f.type==='text'?'selected':''}>كلام</option></select></label>
-  <label>تأثيرها في الحساب (للرقمية في الرواتب الشهرية بس)<select name="effect">
+    <option value="text" ${f&&f.type==='text'?'selected':''}>كلام</option>
+    <option value="formula" ${f&&f.type==='formula'?'selected':''}>معادلة زي الإكسيل</option></select></label>
+  <label id="formulaBox" style="grid-column:1/-1;${f&&f.type==='formula'?'':'display:none'}">المعادلة
+    <input name="formula" dir="ltr" style="text-align:left" placeholder="=salary*10% + 20" value="${esc(f?.formula||'')}" oninput="custFormulaPreview(this)">
+    <span id="formulaPreview" style="color:#5a7268;font-size:13px">اكتب المعادلة وهيتعاين ناتجها على أرقام تجريبية قبل الحفظ.</span>
+    <span style="color:#5a7268;font-size:12.5px;line-height:1.8">${Object.entries(FORMULA_VARS).map(([place,vars])=>`<b>${PLACE_LABELS[place]}:</b> `+Object.entries(vars).map(([k,l])=>`<code dir="ltr">${k}</code> = ${l}`).join('، ')).join('<br>')}</span></label>
+  <label>تأثيرها في الحساب (للرقمية أو المعادلة في الرواتب الشهرية بس)<select name="effect">
     <option value="none" ${f&&f.effect==='none'?'selected':''}>من غير تأثير — للعرض بس</option>
     <option value="add" ${f&&f.effect==='add'?'selected':''}>تتزود على «إجمالي ما له»</option>
     <option value="subtract" ${f&&f.effect==='subtract'?'selected':''}>تتخصم من «إجمالي ما له»</option></select></label>
@@ -2059,14 +2088,32 @@ function custFieldForm(id){
   <p style="line-height:1.9">مثال: خانة «بدل انتقال» رقم في الرواتب الشهرية وتتزود على إجمالي ما له، هتظهر عمود في جدول الرواتب تكتب فيه مبلغ كل موظف كل شهر.</p>`;
   dlg.showModal();
 }
+function custFormulaPreview(inp){
+  const sample={salary:260,rate1:2,rate2:3,pieces:40,model:10,overtime:20,bonus:10,otherAdd:5,
+    absenceDays:1,absenceDed:9,totalDue:300,residence:10,loan:20,deductions:5,otherDed:5,travelDebt:0,
+    prevBalance:15,totalOwed:55,deduct:10,insurance:20,insDed:0,bank:100,cash:190,remaining:45,
+    daily:10,years:8,eosTotal:1500,eosPaid:100,eosDue:1400,leaveTotal:2400,leavePaid:200,leaveDue:2200,
+    totalEntitlements:3900,paidTotal:300,remainingTotal:3600};
+  const res=evalFormula(inp.value,sample);
+  const el=document.querySelector('#formulaPreview');
+  if(el)el.innerHTML=res.error?`⚠️ <b style="color:#c0392b">${esc(res.error)}</b>`
+    :`معاينة على أرقام تجريبية: الناتج = <b>${fmt(res.value)}</b>`;
+  return res;
+}
 function custSaveField(ev,id){
   ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
   const label=String(d.label||'').trim();if(!label)return;
   if(cust().fields.some(f=>!f.deleted&&f.id!==id&&f.label===label&&(f.place===(d.place||cust().fields.find(x=>x.id===id)?.place)))){
     alert('في خانة بنفس الاسم في نفس المكان، غيّر الاسم عشان ما تتلخبطش');return}
-  if(id){const f=cust().fields.find(x=>x.id===id);Object.assign(f,{label,type:d.type,effect:d.type==='number'?d.effect:'none'});}
-  else cust().fields.push({id:'f'+Date.now().toString(36),label,place:d.place,type:d.type,
-    effect:d.place==='monthly'&&d.type==='number'?d.effect:'none',hidden:false,deleted:false});
+  const place=d.place||cust().fields.find(x=>x.id===id)?.place;
+  if(d.type==='formula'){
+    const sample={};for(const k of Object.keys(FORMULA_VARS[place]||{}))sample[k]=100;
+    const res=evalFormula(d.formula,sample);
+    if(res.error){alert('المعادلة فيها غلطة: '+res.error);return}
+  }
+  if(id){const f=cust().fields.find(x=>x.id===id);Object.assign(f,{label,type:d.type,formula:d.formula||'',effect:d.type!=='text'?d.effect:'none'});}
+  else cust().fields.push({id:'f'+Date.now().toString(36),label,place,type:d.type,formula:d.formula||'',
+    effect:place==='monthly'&&d.type!=='text'?d.effect:'none',hidden:false,deleted:false});
   $('#dlg').close();save();toast('اتحفظت الخانة ✓');pgCustomize();
 }
 function custToggleField(id,prop){
@@ -2074,15 +2121,59 @@ function custToggleField(id,prop){
   if(prop==='deleted'&&!f.deleted&&!confirm(`حذف خانة «${f.label}»؟ هتختفي من الجداول، وقيمها هتفضل محفوظة وتقدر ترجعها من هنا في أي وقت.`))return;
   f[prop]=!f[prop];save();pgCustomize();
 }
-function custColToggle(k,show){
-  const h=new Set(cust().hiddenCols||[]);
-  if(show)h.delete(k);else h.add(k);
+function custColToggle(scope,k,show){
+  const h=new Set(cust().hiddenCols||[]);const key=scope+':'+k;
+  if(show){h.delete(key);if(scope==='payroll')h.delete(k)}else h.add(key);
   cust().hiddenCols=[...h];save();
 }
-function custColLabel(k,v){
-  v=String(v||'').trim();
-  if(v)cust().colLabels[k]=v;else delete cust().colLabels[k];
+function custColLabel(scope,k,v){
+  v=String(v||'').trim();const key=scope+':'+k;
+  if(v)cust().colLabels[key]=v;else{delete cust().colLabels[key];if(scope==='payroll')delete cust().colLabels[k]}
   save();toast('اتحفظ اسم الخانة ✓');
+}
+function custColsSection(scope,title,cols){
+  return `<div class="panel"><h2>${title}</h2>
+  <p style="line-height:1.9;margin-top:0">شيل علامة أي خانة تخفيها من الجدول، وغيّر اسمها من الخانة اللي جنبها. الحساب نفسه ما بيتأثرش.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 18px">
+  ${cols.map(([k,l])=>`<div style="display:flex;gap:8px;align-items:center">
+    <label style="display:flex;gap:6px;align-items:center;flex:0 0 auto;cursor:pointer">
+      <input type="checkbox" style="width:20px;height:20px" ${!scopeHidden(scope,k)?'checked':''} onchange="custColToggle('${scope}','${k}',this.checked)"> ${l}</label>
+    <input placeholder="اسم جديد (اختياري)" value="${esc(scopeLabel(scope,k,'')===l?'':scopeLabel(scope,k,''))}" onchange="custColLabel('${scope}','${k}',this.value)" style="flex:1;min-width:0">
+  </div>`).join('')}
+  </div></div>`;
+}
+function custMoveTypeForm(name){
+  const m=name?(cust().moveTypes||[]).find(x=>x.name===name):null;
+  const dlg=$('#dlg');dlg.style.width='';
+  dlg.innerHTML=`<h2>${m?'✏️ تعديل نوع حركة':'➕ نوع حركة جديد'}</h2>
+  <form class="grid" method="dialog" onsubmit="custSaveMoveType(event,'${esc(name||'')}')">
+  <label>اسم الحركة<input name="name" required maxlength="60" value="${esc(m?.name||'')}" placeholder="مثلاً: بدل سكن"></label>
+  <label>تتحسب فين في الرواتب<select name="bucket">
+    <option value="none" ${m&&m.bucket==='none'?'selected':''}>للتسجيل بس — من غير حساب</option>
+    ${MOVE_TYPES.map(t=>`<option value="${t}" ${m&&m.bucket===t?'selected':''}>زي «${t}» بالظبط</option>`).join('')}
+  </select></label>
+  <div style="display:flex;gap:8px;align-items:end"><button class="act">حفظ</button>
+  <button class="ghost" type="button" onclick="document.querySelector('#dlg').close()">إلغاء</button></div></form>
+  <p style="line-height:1.9">مثال: حركة «بدل سكن» تتحسب زي «إضافات اخري» هتزود إجمالي ما له، وحركة «جزاء» زي «خصومات» هتزود إجمالي ما عليه.</p>`;
+  dlg.showModal();
+}
+function custSaveMoveType(ev,oldName){
+  ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  const name=String(d.name||'').trim();if(!name)return;
+  if(MOVE_TYPES.includes(name)){alert('الاسم ده نوع حركة أصلي موجود أصلاً');return}
+  if((cust().moveTypes||[]).some(m=>!m.deleted&&m.name===name&&m.name!==oldName)){alert('في نوع حركة بنفس الاسم');return}
+  if(oldName){
+    const m=cust().moveTypes.find(x=>x.name===oldName);
+    if(m.name!==name)for(const mv of state.movements)if(mv.type===oldName)mv.type=name;
+    Object.assign(m,{name,bucket:d.bucket});
+  }else cust().moveTypes.push({name,bucket:d.bucket,deleted:false});
+  $('#dlg').close();save();toast('اتحفظ نوع الحركة ✓');pgCustomize();
+}
+function custDelMoveType(name){
+  const m=(cust().moveTypes||[]).find(x=>x.name===name);if(!m)return;
+  const used=state.movements.filter(mv=>mv.type===name).length;
+  if(!m.deleted&&!confirm(`حذف نوع حركة «${name}»؟ ${used?'في '+used+' حركة مسجلة بيه هتفضل زي ما هي في الحركات، بس النوع مش هيظهر في الاختيارات ولا هيتحسب. ':''}وتقدر ترجعه من هنا.`))return;
+  m.deleted=!m.deleted;save();pgCustomize();
 }
 function pgCustomize(){
   normalizeState(state);
@@ -2112,8 +2203,8 @@ function pgCustomize(){
     <thead><tr><th>اسم الخانة</th><th>تظهر فين</th><th>نوعها</th><th>تأثيرها</th><th>الحالة</th><th>إجراءات</th></tr></thead>
     <tbody>${fields.map(f=>`<tr${f.deleted?' style="opacity:.55"':''}>
       <td class="name">${esc(f.label)}</td><td>${PLACE_LABELS[f.place]}</td>
-      <td>${f.type==='number'?'رقم / مبلغ':'كلام'}</td>
-      <td>${f.place==='monthly'&&f.type==='number'?(f.effect==='add'?'تتزود على إجمالي ما له':f.effect==='subtract'?'تتخصم من إجمالي ما له':'عرض بس'):'عرض بس'}</td>
+      <td>${f.type==='formula'?'معادلة: <code dir="ltr">'+esc(f.formula)+'</code>':f.type==='number'?'رقم / مبلغ':'كلام'}</td>
+      <td>${f.place==='monthly'&&f.type!=='text'?(f.effect==='add'?'تتزود على إجمالي ما له':f.effect==='subtract'?'تتخصم من إجمالي ما له':'عرض بس'):'عرض بس'}</td>
       <td>${f.deleted?'محذوفة':f.hidden?'مخفية':'ظاهرة'}</td>
       <td class="actcell" style="white-space:nowrap">
         ${f.deleted?`<button class="ghost" onclick="custToggleField('${f.id}','deleted')">↩ استرجاع</button>`
@@ -2124,15 +2215,39 @@ function pgCustomize(){
   :'<p style="line-height:1.9">لسه مفيش خانات إضافية. دوس «خانة جديدة» وضيف اللي ناقصك، زي «بدل انتقال» في الرواتب الشهرية أو «رقم الإقامة» في الموظفين.</p>'}
   </div>
 
-  <div class="panel"><h2>📋 خانات الرواتب الشهرية الأصلية — إظهار وإخفاء وتسمية</h2>
-  <p style="line-height:1.9;margin-top:0">شيل علامة أي خانة تخفيها من جدول الرواتب الشهرية وكشف الحساب، وغيّر اسمها من الخانة اللي جنبها. الحساب نفسه ما بيتأثرش، والطباعة ثابتة زي ما هي.</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 18px">
-  ${COLS.map(([k,l])=>`<div style="display:flex;gap:8px;align-items:center">
-    <label style="display:flex;gap:6px;align-items:center;flex:0 0 auto;cursor:pointer">
-      <input type="checkbox" style="width:20px;height:20px" ${!(cust().hiddenCols||[]).includes(k)?'checked':''} onchange="custColToggle('${k}',this.checked)"> ${l}</label>
-    <input placeholder="اسم جديد (اختياري)" value="${esc((cust().colLabels||{})[k]||'')}" onchange="custColLabel('${k}',this.value)" style="flex:1;min-width:0">
-  </div>`).join('')}
-  </div></div>`;
+  ${custColsSection('payroll','📋 خانات الرواتب الشهرية — إظهار وإخفاء وتسمية',COLS)}
+  ${custColsSection('employees','👥 خانات صفحة الموظفين — إظهار وإخفاء وتسمية',EMP_COLS)}
+  ${custColsSection('eos','🏁 خانات نهاية الخدمة والإجازات — إظهار وإخفاء وتسمية',EOS_COLS)}
+  ${custColsSection('movements','📅 خانات الحركات اليومية — إظهار وإخفاء وتسمية',MOVE_COLS)}
+
+  <div class="panel"><h2>📅 أنواع الحركات اليومية</h2>
+  <p style="line-height:1.9;margin-top:0">الأنواع الأصلية: ${MOVE_TYPES.join('، ')}. وضيف أنواعك انت وحدد كل نوع يتحسب زي إيه في الرواتب، أو للتسجيل بس.</p>
+  <div class="toolbar"><button class="act" onclick="custMoveTypeForm()">➕ نوع حركة جديد</button></div>
+  ${(cust().moveTypes||[]).length?`<div class="tblwrap" style="min-height:0;max-height:none"><table>
+    <thead><tr><th>اسم الحركة</th><th>تتحسب فين</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+    <tbody>${cust().moveTypes.map(m=>`<tr${m.deleted?' style="opacity:.55"':''}>
+      <td class="name">${esc(m.name)}</td><td>${m.bucket==='none'?'للتسجيل بس':'زي «'+esc(m.bucket)+'»'}</td>
+      <td>${m.deleted?'محذوف':'ظاهر'}</td>
+      <td class="actcell" style="white-space:nowrap">${m.deleted
+        ?`<button class="ghost" onclick="custDelMoveType('${esc(m.name)}')">↩ استرجاع</button>`
+        :`<button class="ghost" onclick="custMoveTypeForm('${esc(m.name)}')">تعديل</button>
+          <button class="danger" onclick="custDelMoveType('${esc(m.name)}')">حذف</button>`}</td></tr>`).join('')}
+    </tbody></table></div>`:'<p style="line-height:1.9">لسه مفيش أنواع حركات من عندك.</p>'}
+  </div>
+
+  <div class="panel"><h2>⚙️ إعدادات البرنامج</h2>
+  <form class="grid" onsubmit="event.preventDefault()">
+  <label>عنوان البرنامج<input value="${esc(settings().title||DEFAULT_TITLE)}" onchange="setSetting('title',this.value.trim())"></label>
+  <label>اللغة<select onchange="setSetting('lang',this.value)">
+    <option value="ar" ${settings().lang!=='en'?'selected':''}>العربية</option>
+    <option value="en" ${settings().lang==='en'?'selected':''}>الإنجليزية (English)</option></select></label>
+  <label>الخط<select onchange="setSetting('font',this.value)">
+    ${FONTS.map(([v,l])=>`<option value="${esc(v)}" ${(settings().font||FONTS[0][0])===v?'selected':''}>${l}</option>`).join('')}</select></label>
+  <label>حجم الخط<select onchange="setSetting('fontSize',+this.value)">
+    ${[16,17,18,19,20,22,24].map(n=>`<option value="${n}" ${(settings().fontSize||18)===n?'selected':''}>${n}</option>`).join('')}</select></label>
+  <label>لون البرنامج<input type="color" value="${esc(settings().color||'#0b6b4f')}" onchange="setSetting('color',this.value)" style="height:48px;padding:2px;cursor:pointer"></label>
+  </form></div>
+`;
 }
 
 

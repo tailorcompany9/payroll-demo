@@ -211,15 +211,81 @@ function sanitizeCustom(state){
     id:String(f.id||'').replace(/[^a-zA-Z0-9_-]/g,'')||('f'+Math.random().toString(36).slice(2,9)),
     label:String(f.label||'خانة').slice(0,60),
     place:['employee','monthly','eos'].includes(f.place)?f.place:'employee',
-    type:f.type==='text'?'text':'number',
+    type:['text','formula'].includes(f.type)?f.type:'number',
+    formula:String(f.formula||'').slice(0,300),
     effect:['add','subtract'].includes(f.effect)?f.effect:'none',
     hidden:!!f.hidden, deleted:!!f.deleted,
   })).filter(f=>{if(seen.has(f.id))return false;seen.add(f.id);return true});
   if(!c.colLabels||typeof c.colLabels!=='object'||Array.isArray(c.colLabels))c.colLabels={};
   for(const k of Object.keys(c.colLabels))c.colLabels[k]=String(c.colLabels[k]||'').slice(0,60);
+  if(!Array.isArray(c.moveTypes))c.moveTypes=[];
+  const mtSeen=new Set();
+  c.moveTypes=c.moveTypes.filter(m=>m&&typeof m==='object').map(m=>({
+    name:String(m.name||'').slice(0,60),
+    bucket:MOVE_TYPES.includes(m.bucket)?m.bucket:'none',
+    deleted:!!m.deleted,
+  })).filter(m=>m.name&&!mtSeen.has(m.name)&&mtSeen.add(m.name));
   if(!Array.isArray(c.hiddenCols))c.hiddenCols=[];
   c.hiddenCols=[...new Set(c.hiddenCols.map(String))];
   return c;
+}
+/* معادلات يكتبها كيرو بنفسه زي الإكسيل، بتتحسب بمحلل آمن من غير
+   تنفيذ أي كود: أرقام ومتغيرات و + - * / ٪ وأقواس و min/max/round/abs.
+   أي غلطة في المعادلة ترجع صفر مع رسالة، وما تكسرش أي حساب. */
+const FORMULA_VARS={
+  monthly:{salary:'الراتب الأساسي',rate1:'العمولة',rate2:'عمولة الموديل',pieces:'عدد القطع',model:'الموديل',overtime:'أوفر تايم',bonus:'مكافئات',otherAdd:'إضافات أخرى',absenceDays:'أيام الغياب',absenceDed:'خصم الغياب',totalDue:'إجمالي ما له قبل الخانات الإضافية',residence:'إقامة',loan:'سلفة',deductions:'خصومات',otherDed:'خصومات أخرى',travelDebt:'مديونية سفر',prevBalance:'ما قبله',totalOwed:'إجمالي ما عليه',deduct:'يخصم',insurance:'التأمين',insDed:'خصم التأمين',bank:'بنك',cash:'باقي ما له قبل الخانات الإضافية',remaining:'متبقي عليه'},
+  employee:{salary:'الراتب الثابت',rate1:'قطعة 1',rate2:'قطعة 2',bank:'البنك',insurance:'التأمين'},
+  eos:{salary:'آخر راتب شامل',daily:'أجر اليوم',years:'سنين الخدمة',eosTotal:'إجمالي نهاية الخدمة',eosPaid:'رصيد مدفوع',eosDue:'نهاية خدمة مستحق',leaveTotal:'إجمالي رصيد إجازات',leavePaid:'إجازات مدفوعة',leaveDue:'رصيد إجازات مستحق',totalEntitlements:'إجمالي مستحقاته',paidTotal:'المدفوع من مستحقاته',remainingTotal:'باقي مستحقاته'},
+};
+function evalFormula(expr,vars){
+  const src=String(expr||'').trim().replace(/^=/,'');
+  if(!src)return{value:0,error:'المعادلة فاضية'};
+  const tokens=[];let i=0;
+  while(i<src.length){
+    const ch=src[i];
+    if(/\s/.test(ch)){i++;continue}
+    if(/[0-9.]/.test(ch)){let j=i;while(j<src.length&&/[0-9.]/.test(src[j]))j++;
+      const v=parseFloat(src.slice(i,j));if(!isFinite(v))return{value:0,error:'رقم مش سليم في المعادلة'};
+      tokens.push({t:'num',v});i=j;continue}
+    if(/[A-Za-z_]/.test(ch)){let j=i;while(j<src.length&&/[A-Za-z0-9_]/.test(src[j]))j++;
+      tokens.push({t:'id',v:src.slice(i,j)});i=j;continue}
+    if('+-*/%(),'.includes(ch)){tokens.push({t:ch});i++;continue}
+    return{value:0,error:'علامة مش مفهومة في المعادلة: '+ch};
+  }
+  let pos=0;const peek=()=>tokens[pos];
+  function parseExpr(){let v=parseTerm();while(peek()&&(peek().t==='+'||peek().t==='-')){const op=tokens[pos++].t;const r=parseTerm();v=op==='+'?v+r:v-r}return v}
+  function parseTerm(){let v=parseFactor();
+    // ٪ بعد رقم على طول معناها نسبة زي الإكسيل: 10٪ = 0.1
+    while(peek()&&peek().t==='%'){pos++;v=v/100}
+    while(peek()&&['*','/'].includes(peek().t)){const op=tokens[pos++].t;let r=parseFactor();
+      while(peek()&&peek().t==='%'){pos++;r=r/100}
+      if(op==='/'&&r===0)throw new Error('قسمة على صفر');v=op==='*'?v*r:v/r}return v}
+  function parseFactor(){
+    const tk=tokens[pos++];
+    if(!tk)throw new Error('المعادلة ناقصة');
+    if(tk.t==='-')return -parseFactor();
+    if(tk.t==='+')return parseFactor();
+    if(tk.t==='num')return tk.v;
+    if(tk.t==='('){const v=parseExpr();if(!tokens[pos]||tokens[pos].t!==')')throw new Error('قوس مش مقفول');pos++;return v}
+    if(tk.t==='id'){
+      if(peek()&&peek().t==='('){
+        if(!['min','max','round','abs'].includes(tk.v))throw new Error('دالة مش معروفة: '+tk.v);
+        pos++;const args=[parseExpr()];
+        while(peek()&&peek().t===','){pos++;args.push(parseExpr())}
+        if(!tokens[pos]||tokens[pos].t!==')')throw new Error('قوس مش مقفول');pos++;
+        return tk.v==='min'?Math.min(...args):tk.v==='max'?Math.max(...args):tk.v==='abs'?Math.abs(args[0]):Math.round(args[0]*(10**(args[1]||0)))/(10**(args[1]||0));
+      }
+      if(!(tk.v in (vars||{})))throw new Error('متغير مش معروف: '+tk.v);
+      return n(vars[tk.v]);
+    }
+    throw new Error('المعادلة مش سليمة');
+  }
+  try{
+    const value=parseExpr();
+    if(pos<tokens.length)return{value:0,error:'في زيادة مش مفهومة في آخر المعادلة'};
+    if(!isFinite(value))return{value:0,error:'نتيجة المعادلة مش رقم سليم'};
+    return{value,error:''};
+  }catch(e){return{value:0,error:e.message}}
 }
 function customFieldsOf(state,place){
   const fields=(state&&state.custom&&Array.isArray(state.custom.fields))?state.custom.fields:[];
@@ -241,8 +307,11 @@ function computeAll(state) {
   let prev = null;
   // فهرس الحركات مرة واحدة: موظف|شهر|نوع -> مجموع، بدل مسح كل الحركات لكل خانة
   const moveIndex = new Map();
+  const bucketOf={};for(const mt of (state.custom&&state.custom.moveTypes)||[])if(!mt.deleted)bucketOf[mt.name]=mt.bucket;
   for (const m of state.movements || []) {
-    const k = m.empId + '|' + String(m.date || '').slice(0, 7) + '|' + m.type;
+    const bucket=bucketOf[m.type]||m.type;
+    if(bucket==='none')continue;
+    const k = m.empId + '|' + String(m.date || '').slice(0, 7) + '|' + bucket;
     moveIndex.set(k, (moveIndex.get(k) || 0) + n(m.amount));
   }
   for (const month of calcMonthKeys(state).map(makeMonth)) {
@@ -268,12 +337,28 @@ function computeAll(state) {
       const absenceDed = (salary / RULES.absenceDivisor) * absenceDays;
       const customVals={};let customAdd=0,customSub=0;
       for(const f of monthlyFields){
+        if(f.type==='formula')continue;
         const v=(man.custom||{})[f.id];
         customVals[f.id]=f.type==='number'?n(v):String(v??'');
         if(f.type==='number'&&f.effect==='add')customAdd+=n(v);
         if(f.type==='number'&&f.effect==='subtract')customSub+=n(v);
       }
-      const totalDue = salary + rate1 * pieces + rate2 * model + overtime + bonus + otherAdd - absenceDed + customAdd - customSub;
+      const baseTotalDue = salary + rate1 * pieces + rate2 * model + overtime + bonus + otherAdd - absenceDed;
+      // خانات المعادلات: بتتحسب من أرقام الشهر، وتأثيرها يتزود أو يتخصم
+      const fvars={salary,rate1,rate2,pieces,model,overtime,bonus,otherAdd,absenceDays,absenceDed,
+        totalDue:baseTotalDue,residence:sum('اقامه'),loan:sum('سلفه'),deductions:sum('خصومات'),
+        otherDed:sum('خصومات اخري'),prevBalance:(p?p.remaining:0)+sum('ما قبله'),
+        deduct:n(man.deduct),bank:bankGross,cash:baseTotalDue-n(man.deduct)-bankGross};
+      fvars.totalOwed=fvars.residence+fvars.loan+fvars.deductions+fvars.otherDed+fvars.prevBalance;
+      fvars.remaining=fvars.totalOwed-fvars.deduct;fvars.travelDebt=0;fvars.insurance=0;fvars.insDed=n(man.insDed);
+      for(const f of monthlyFields){
+        if(f.type!=='formula')continue;
+        const res=evalFormula(f.formula,fvars);
+        customVals[f.id]=res.value;customVals[f.id+'_err']=res.error;
+        if(f.effect==='add')customAdd+=res.value;
+        if(f.effect==='subtract')customSub+=res.value;
+      }
+      const totalDue = baseTotalDue + customAdd - customSub;
       const residence = sum('اقامه'), loan = sum('سلفه'), deductions = sum('خصومات'), otherDed = sum('خصومات اخري');
       // «ما قبله» يضاف في الشهر المسجل فيه: في أول شهر هو الرصيد الافتتاحي،
       // ولو اتسجل في شهر بعد كده يضاف على المترحّل بدل ما يتتجاهل بصمت
@@ -450,7 +535,7 @@ function eosRatio(endType, years, rules){
 }
 function computeEosRecord(rec, movements, today, rules){
   // today ممكن تبقى {today, rules} عشان المعاينة قبل تطبيق قواعد جديدة
-  if(today&&typeof today==='object'&&!(today instanceof Date)){rules=today.rules;today=today.today;}
+  let eosFields=[];if(today&&typeof today==='object'&&!(today instanceof Date)){rules=today.rules;eosFields=today.fields||[];today=today.today;}
   const R=sanitizeRules(rules);
   const salary=Math.max(n(rec&&rec.salary),0);
   const daily=salary/R.eosDailyDivisor;
@@ -487,7 +572,14 @@ function computeEosRecord(rec, movements, today, rules){
   const eosBeforeCap=eosDays*daily;
   const leavePaidDays=daily>0?leavePaid/daily:0;
   const leaveRemainingDays=leaveAccruedDays-leavePaidDays;
-  return { salary, daily, years, firstYears, afterYears, eosDays, cap, capped,
+  const customVals={};
+  for(const f of eosFields){
+    if(f.type==='formula'){
+      const res=evalFormula(f.formula,{salary,daily,years,eosTotal,eosPaid,eosDue,leaveTotal,leavePaid,leaveDue,totalEntitlements,paidTotal,remainingTotal});
+      customVals[f.id]=res.value;customVals[f.id+'_err']=res.error;
+    }else customVals[f.id]=(rec&&rec.custom||{})[f.id];
+  }
+  return { salary, daily, years, firstYears, afterYears, eosDays, cap, capped, custom:customVals,
     eosGross, ratio, eosEntitled, eosTotal, leaveAccruedDays, leaveAmount, leaveTotal,
     eosPaid, leavePaid, advances:0, eosDue, leaveDue,
     totalEntitlements, paidTotal, remainingTotal, totalDue:remainingTotal, overpaid,
@@ -523,4 +615,4 @@ function eosStatement(rec, c, rules){
   return lines.join('\n');
 }
 
-if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, buildReport, EOS_MOVE_TYPES, computeEosRecord, eosStatement, eosYears, eosRatio, eosServiceBreakdown, ymIndex, ymFromIndex, LEGACY_KEYS, DEFAULT_RULES, sanitizeRules, getRules, sanitizeCustom, customFieldsOf };
+if (typeof module !== 'undefined') module.exports = { MONTHS, MOVE_TYPES, computeAll, monthTotals, monthsOf, statementMonthsOf, autoMonthKeys, statementMonthKeys, calcMonthKeys, currentYm, nextYm, makeMonth, normalizeState, buildReport, EOS_MOVE_TYPES, computeEosRecord, eosStatement, eosYears, eosRatio, eosServiceBreakdown, ymIndex, ymFromIndex, LEGACY_KEYS, DEFAULT_RULES, sanitizeRules, getRules, sanitizeCustom, customFieldsOf, FORMULA_VARS, evalFormula };
