@@ -93,6 +93,41 @@ function normalizeState(state, now){
     for(const k of ['salary','leaveTakenDays','leaveRemainingDays'])r[k]=isFinite(+r[k])?Math.max(+r[k],0):0;
     if(!['termination','resignation','estimate'].includes(r.endType))r.endType=r.stopDate?'termination':'estimate';
   }
+  // نفس موظفي الرواتب يظهروا هنا تلقائياً بالأسماء، وراتب كل واحد هو
+  // مبلغ البنك الحالي مقرباً لأقرب 10 (101 تبقى 100). باقي الحقول
+  // (رقم مدني/تعيين/توقف/إجازات) تفضل فارغة يملاها كيرو بعدين،
+  // ولا تُخترع أي تواريخ أو أرقام. حذف سجل مرتبط يفضل محذوفاً
+  // (deletedEmpIds) وما يرجعش مع كل فتح.
+  if(!Array.isArray(eos.deletedEmpIds))eos.deletedEmpIds=[];
+  eos.deletedEmpIds=[...new Set(eos.deletedEmpIds.map(Number).filter(isFinite))];
+  for(const r of eos.records)r.empId=isFinite(+r.empId)&&+r.empId>0?+r.empId:null;
+  const realEmp=e=>!!(e&&(String(e.dept||'').trim()||String(e.job||'').trim()||String(e.type||'').trim()||+e.salary||+e.rate1||+e.rate2||+e.bank||+e.insurance));
+  const bankNow=e=>{
+    let bank=n(e.bank);
+    for(const ym of Object.keys(state.monthly||{}).filter(k=>YM_RE.test(k)&&k<=nextYm(now)).sort()){
+      const man=(state.monthly[ym]||{})[e.id];
+      if(man&&man.bank!=null)bank=n(man.bank);
+    }
+    return Math.round(Math.max(bank,0)/10)*10;
+  };
+  const liveEmpIds=new Set();
+  for(const e of state.employees){
+    if(!realEmp(e)||eos.deletedEmpIds.includes(e.id))continue;
+    liveEmpIds.add(e.id);
+    let rec=eos.records.find(r=>r.empId===e.id)
+      ||eos.records.find(r=>!r.empId&&r.name.trim()===String(e.name||'').trim());
+    if(!rec){
+      rec={id:eosNext++,empId:e.id,name:'',civilId:'',hireDate:'',stopDate:'',endType:'estimate',salary:0,leaveTakenDays:0,leaveRemainingDays:0};
+      eos.records.push(rec);
+    }
+    rec.empId=e.id;rec.name=String(e.name||'');rec.salary=bankNow(e);
+  }
+  const removedIds=new Set(eos.records.filter(r=>r.empId&&!liveEmpIds.has(r.empId)&&!eos.deletedEmpIds.includes(r.empId)
+    &&!state.employees.some(e=>e.id===r.empId)).map(r=>r.id));
+  if(removedIds.size){
+    eos.records=eos.records.filter(r=>!removedIds.has(r.id));
+    eos.movements=eos.movements.filter(m=>!removedIds.has(+m.recordId));
+  }
   eos.movements=eos.movements.filter(m=>m&&typeof m==='object'&&!Array.isArray(m));
   eos.movements.forEach((m,i)=>{
     m.id=isFinite(+m.id)?+m.id:Date.now()+i;m.recordId=+m.recordId;
@@ -327,7 +362,7 @@ function eosStatement(rec, c){
   return [
     `الموظف: ${rec.name||'—'}${rec.civilId?' | رقم مدني: '+rec.civilId:''}`,
     `مدة الخدمة: من ${rec.hireDate||'—'} إلى ${rec.stopDate||'اليوم (لسه شغال)'} = ${c.years.toFixed(3)} سنة | ${typeLabel}`,
-    `آخر راتب شامل ${f(c.salary)} د.ك | أجر اليوم (÷ 26) = ${f(c.daily)} د.ك`,
+    `آخر راتب شامل ${f(c.salary)} د.ك (أساس المكافأة هو آخر أجر شامل، لا متوسط الرواتب القديمة؛ لو الراتب اتغير يتحدث الحساب على الجديد) | أجر اليوم (÷ 26) = ${f(c.daily)} د.ك`,
     `مكافأة نهاية الخدمة: أول ${c.firstYears.toFixed(3)} سنة × 15 يوماً${c.afterYears>0?` + ${c.afterYears.toFixed(3)} سنة × شهر (26 يوماً)`:''} = ${f(c.eosGross)} د.ك${c.capped?' (محدودة بحد أجر سنة ونصف)':''} | النسبة المستحقة: ${ratioLabel} = ${f(c.eosEntitled)} د.ك`,
     `نهاية الخدمة المستحقة: ${f(c.eosEntitled)} − مدفوع ${f(c.eosPaid)} = ${f(c.eosDue)} د.ك`,
     `الإجازات: مستحق متراكم ${c.leaveAccruedDays.toFixed(1)} يوم، متبقٍ فعلي ${c.leaveRemainingDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.leaveAmount)} د.ك − مدفوع ${f(c.leavePaid)} = ${f(c.leaveDue)} د.ك`,
