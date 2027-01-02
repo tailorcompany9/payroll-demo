@@ -134,9 +134,22 @@ function normalizeState(state, now){
     m.date=String(m.date||'');m.type=String(m.type||'');m.note=String(m.note||'');
     m.amount=isFinite(+m.amount)?Math.max(+m.amount,0):0;
   });
-  // خانات أيام الإجازة اليدوية القديمة اتلغت: الإجازة بتتحسب تلقائياً
-  // وكيرو بيسجل المدفوع/المأخوذ حركات بس. أي قيمة قديمة بتتحول مرة
-  // واحدة لحركة «إجازة أخدها (أيام)» وبعدين الخانات بتتصفر.
+  // تبسيط كيرو (v58): عمليتين بس — «رصيد مدفوع» لنهاية الخدمة و
+  // «إجازات مدفوعة» للإجازات. أي حركة قديمة «مبالغ مقدمة» بتتحول
+  // لـ«رصيد مدفوع» بنفس مبلغها، و«إجازة مدفوعة» لـ«إجازات مدفوعة»،
+  // و«إجازة أخدها (أيام)» وخانات الأيام القديمة بتتحول لمبلغ
+  // «إجازات مدفوعة» (أيام × أجر اليوم) عشان مفيش فلوس تضيع.
+  const recById=id=>eos.records.find(r=>r.id===+id);
+  for(const m of eos.movements){
+    if(m.type==='مبالغ مقدمة')m.type='رصيد مدفوع';
+    else if(m.type==='إجازة مدفوعة')m.type='إجازات مدفوعة';
+    else if(m.type==='إجازة أخدها (أيام)'){
+      const r=recById(m.recordId), days=m.amount;
+      m.type='إجازات مدفوعة';
+      m.amount=Math.round(days*((r?+r.salary||0:0)/26)*1000)/1000;
+      m.note=(m.note?m.note+' — ':'')+'كانت إجازة أخدها '+days+' يوم';
+    }
+  }
   for(const r of eos.records){
     const legacyTaken=Math.max(+r.leaveTakenDays||0,0);
     const legacyRemaining=Math.max(+r.leaveRemainingDays||0,0);
@@ -147,7 +160,8 @@ function normalizeState(state, now){
         days=Math.max(days,Math.max(accrued-legacyRemaining,0));
       }
       if(days>0)eos.movements.push({id:Date.now()+eos.movements.length,recordId:r.id,
-        type:'إجازة أخدها (أيام)',amount:days,date:'',note:'منقولة من خانة أيام الإجازة القديمة'});
+        type:'إجازات مدفوعة',amount:Math.round(days*((+r.salary||0)/26)*1000)/1000,date:'',
+        note:'كانت أيام إجازة قديمة '+days+' يوم'});
       r.leaveTakenDays=0;r.leaveRemainingDays=0;
     }
   }
@@ -329,11 +343,15 @@ function buildReport(state, opts) {
    - الاستقالة من عقد غير محدد المدة: لا شيء قبل 3 سنوات، النصف 3–5،
      الثلثان 5–10، الكامل 10 فأكثر.
    - الإجازة السنوية 30 يوماً عن كل سنة خدمة بالتناسب، بتتحسب تلقائياً
-     من تاريخ التعيين؛ كيرو ما بيأكدش المتبقي يدوياً، بيسجل بس حركة
-     «إجازة أخدها (أيام)» لو الموظف أخد أيام، أو «إجازة مدفوعة» لو قبض
-     بدلها فلوس، فينقص من المستحق تلقائياً.
+     من تاريخ التعيين وتطلع فلوس اسمها «إجمالي رصيد إجازات».
+   - عمليتين بس (تبسيط كيرو v58): «رصيد مدفوع» يتخصم من «إجمالي
+     نهاية الخدمة» فيدينا «نهاية خدمة مستحق»، و«إجازات مدفوعة»
+     تتخصم من «إجمالي رصيد إجازات» فتدينا «رصيد إجازات مستحق».
+     «إجمالي مستحقاته» = إجمالي نهاية الخدمة + إجمالي رصيد إجازات،
+     «المدفوع من مستحقاته» = رصيد مدفوع + إجازات مدفوعة،
+     «باقي مستحقاته» = إجمالي مستحقاته − المدفوع من مستحقاته.
    البيان يتولد من نفس الأرقام المحسوبة هنا، فلا يختلف عن الجدول أبداً. */
-const EOS_MOVE_TYPES = ['رصيد مدفوع', 'إجازة مدفوعة', 'إجازة أخدها (أيام)', 'مبالغ مقدمة'];
+const EOS_MOVE_TYPES = ['رصيد مدفوع', 'إجازات مدفوعة'];
 function eosDate(v){ const d=new Date(String(v||'')+'T00:00:00'); return isNaN(d)?null:d; }
 function eosYears(hire, stop, today){
   const h=eosDate(hire); if(!h) return 0;
@@ -360,27 +378,27 @@ function computeEosRecord(rec, movements, today){
   const ratio=eosRatio(rec&&rec.endType, years);
   const eosEntitled=eosGross*ratio;
   const sumType=t=>(movements||[]).filter(m=>m.recordId===+(rec&&rec.id)&&m.type===t).reduce((a,m)=>a+Math.max(n(m.amount),0),0);
-  // الإجازة تلقائية بالكامل: 30 يوماً × سنين الخدمة بالتناسب، ناقص
-  // الأيام اللي اتسجلت حركة «إجازة أخدها (أيام)». مفيش خانة متبقي
-  // يدوية؛ leaveTakenDays القديمة بتتحول لحركة في normalizeState،
-  // وبتتحسب هنا احتياطياً لو الحساب اتنده من غير تطبيع.
+  // إجمالي رصيد إجازات (فلوس): 30 يوماً × سنين الخدمة × أجر اليوم.
   const leaveAccruedDays=30*years;
-  const leaveTakenDays=Math.max(n(rec&&rec.leaveTakenDays),0)+sumType('إجازة أخدها (أيام)');
-  const leaveRemainingDays=Math.max(leaveAccruedDays-leaveTakenDays,0);
-  const leaveExcessDays=Math.max(leaveTakenDays-leaveAccruedDays,0);
-  const leaveAmount=leaveRemainingDays*daily;
-  // الحركات على كلام كيرو: «مبالغ مقدمة» مبالغ اتدفعت فعلياً وبيسجلها
-  // عشان تتخصم من نهاية الخدمة، و«رصيد مدفوع» بيتدفع أول بأول وبيتخصم
-  // برضو من نهاية الخدمة، و«إجازة مدفوعة» بتتدفع أول بأول وبتتخصم من
-  // رصيد الإجازات المحسوب تلقائياً. كل حركة بتتخصم من مكانها بس.
-  const eosPaid=sumType('رصيد مدفوع'), leavePaid=sumType('إجازة مدفوعة'), advances=sumType('مبالغ مقدمة');
-  const eosDue=Math.max(eosEntitled-eosPaid-advances,0);
-  const leaveDue=Math.max(leaveAmount-leavePaid,0);
-  const totalDue=eosDue+leaveDue;
-  const overpaid=Math.max(eosPaid+advances-eosEntitled,0)+Math.max(leavePaid-leaveAmount,0);
+  const leaveAmount=leaveAccruedDays*daily;
+  // عمليتين بس. الحركات القديمة (قبل v58) لو وصلت هنا من غير تطبيع
+  // بتتحسب في مكانها الصح: «مبالغ مقدمة» مع «رصيد مدفوع»، و«إجازة
+  // مدفوعة» و«إجازة أخدها (أيام)» مع «إجازات مدفوعة».
+  const eosPaid=sumType('رصيد مدفوع')+sumType('مبالغ مقدمة');
+  const leavePaid=sumType('إجازات مدفوعة')+sumType('إجازة مدفوعة')
+    +(Math.max(n(rec&&rec.leaveTakenDays),0)+sumType('إجازة أخدها (أيام)'))*daily;
+  const eosTotal=eosEntitled;                 // إجمالي نهاية الخدمة
+  const leaveTotal=leaveAmount;               // إجمالي رصيد إجازات
+  const eosDue=eosTotal-eosPaid;              // نهاية خدمة مستحق
+  const leaveDue=leaveTotal-leavePaid;        // رصيد إجازات مستحق
+  const totalEntitlements=eosTotal+leaveTotal;   // إجمالي مستحقاته
+  const paidTotal=eosPaid+leavePaid;             // المدفوع من مستحقاته
+  const remainingTotal=totalEntitlements-paidTotal; // باقي مستحقاته
+  const overpaid=Math.max(-remainingTotal,0);
   return { salary, daily, years, firstYears, afterYears, eosDays, cap, capped,
-    eosGross, ratio, eosEntitled, leaveAccruedDays, leaveTakenDays, leaveRemainingDays, leaveExcessDays,
-    leaveAmount, eosPaid, leavePaid, advances, eosDue, leaveDue, totalDue, overpaid };
+    eosGross, ratio, eosEntitled, eosTotal, leaveAccruedDays, leaveAmount, leaveTotal,
+    eosPaid, leavePaid, advances:0, eosDue, leaveDue,
+    totalEntitlements, paidTotal, remainingTotal, totalDue:remainingTotal, overpaid };
 }
 function eosStatement(rec, c){
   const f=v=>(Math.round((+v||0)*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
@@ -391,9 +409,9 @@ function eosStatement(rec, c){
     `مدة الخدمة: من ${rec.hireDate||'—'} إلى ${rec.stopDate||'اليوم (لسه شغال)'} = ${c.years.toFixed(3)} سنة | ${typeLabel}`,
     `آخر راتب شامل ${f(c.salary)} د.ك (أساس المكافأة هو آخر أجر شامل، لا متوسط الرواتب القديمة؛ لو الراتب اتغير يتحدث الحساب على الجديد) | أجر اليوم (÷ 26) = ${f(c.daily)} د.ك`,
     `مكافأة نهاية الخدمة: أول ${c.firstYears.toFixed(3)} سنة × 15 يوماً${c.afterYears>0?` + ${c.afterYears.toFixed(3)} سنة × شهر (26 يوماً)`:''} = ${f(c.eosGross)} د.ك${c.capped?' (محدودة بحد أجر سنة ونصف)':''} | النسبة المستحقة: ${ratioLabel} = ${f(c.eosEntitled)} د.ك`,
-    `نهاية الخدمة المستحقة: ${f(c.eosEntitled)} − رصيد مدفوع ${f(c.eosPaid)} − مبالغ مقدمة ${f(c.advances)} = ${f(c.eosDue)} د.ك`,
-    `الإجازات (تلقائي): 30 يوماً × ${c.years.toFixed(3)} سنة = مستحق ${c.leaveAccruedDays.toFixed(1)} يوم − أخدها ${c.leaveTakenDays.toFixed(1)} يوم = متبقٍ ${c.leaveRemainingDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.leaveAmount)} د.ك − إجازة مدفوعة ${f(c.leavePaid)} = ${f(c.leaveDue)} د.ك${c.leaveExcessDays>0?` | تنبيه: الأيام المأخوذة أكبر من المستحق بـ ${c.leaveExcessDays.toFixed(1)} يوم (راجع القيود)`:''}`,
-    `إجمالي المستحق: ${f(c.totalDue)} د.ك${c.overpaid>0?` | تنبيه: المدفوع أكبر من المستحق بـ ${f(c.overpaid)} د.ك (راجع القيود)`:''}`,
+    `إجمالي نهاية الخدمة: ${f(c.eosTotal)} د.ك − رصيد مدفوع ${f(c.eosPaid)} = نهاية خدمة مستحق ${f(c.eosDue)} د.ك`,
+    `إجمالي رصيد إجازات: 30 يوماً × ${c.years.toFixed(3)} سنة = ${c.leaveAccruedDays.toFixed(1)} يوم × ${f(c.daily)} = ${f(c.leaveTotal)} د.ك − إجازات مدفوعة ${f(c.leavePaid)} = رصيد إجازات مستحق ${f(c.leaveDue)} د.ك`,
+    `إجمالي مستحقاته: ${f(c.eosTotal)} + ${f(c.leaveTotal)} = ${f(c.totalEntitlements)} د.ك | المدفوع من مستحقاته: ${f(c.eosPaid)} + ${f(c.leavePaid)} = ${f(c.paidTotal)} د.ك | باقي مستحقاته: ${f(c.remainingTotal)} د.ك${c.overpaid>0?` | تنبيه: المدفوع أكبر من إجمالي مستحقاته بـ ${f(c.overpaid)} د.ك (راجع القيود)`:''}`,
   ].join('\n');
 }
 
